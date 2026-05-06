@@ -14,6 +14,7 @@ This guide outlines what to capture when inspecting a target website via Chrome 
 - [ ] Loading/skeleton states
 - [ ] Empty states
 - [ ] Error states
+- 说明：`docs/design-references/space-cadet-mobile-390.png` 中的 `390` 表示 390px 的 CSS viewport 宽度，导出的位图像素宽度可能因设备像素比大于 1 而超过 390。
 
 ### Design Tokens to Extract
 - [ ] **Colors** — background, text (primary/secondary/muted), accent, border, hover, error, success, warning
