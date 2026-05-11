@@ -13,8 +13,6 @@ export default function Home() {
       />
 
       <PinballGameShell
-        embedSrc={pinballPageContent.embedSrc}
-        embedTitle={pinballPageContent.embedTitle}
         mobileFallback={pinballPageContent.mobileFallback}
       />
 

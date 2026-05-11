@@ -42,8 +42,6 @@ describe("PinballGameShell", () => {
 
     render(
       <PinballGameShell
-        embedSrc={pinballPageContent.embedSrc}
-        embedTitle={pinballPageContent.embedTitle}
         mobileFallback={pinballPageContent.mobileFallback}
       />
     );
@@ -53,13 +51,11 @@ describe("PinballGameShell", () => {
     expect(fullscreenTargets).toEqual(["desktop-game-shell"]);
   });
 
-  it("renders only the desktop embed path when the desktop breakpoint matches", () => {
+  it("renders only the desktop local runtime path when the desktop breakpoint matches", () => {
     installMatchMedia(true);
 
     render(
       <PinballGameShell
-        embedSrc={pinballPageContent.embedSrc}
-        embedTitle={pinballPageContent.embedTitle}
         mobileFallback={pinballPageContent.mobileFallback}
       />
     );
@@ -67,22 +63,23 @@ describe("PinballGameShell", () => {
     const desktopShell = screen.getByTestId("desktop-game-shell");
     const mobileShell = screen.queryByTestId("mobile-game-shell");
 
-    expect(within(desktopShell).getByTitle(pinballPageContent.embedTitle)).toBeDefined();
-    expect(screen.getAllByTitle(pinballPageContent.embedTitle)).toHaveLength(1);
+    expect(
+      within(desktopShell).getByTestId("pinball-local-runtime")
+    ).toBeDefined();
+    expect(screen.getAllByTestId("pinball-local-runtime")).toHaveLength(1);
     expect(
       mobileShell
-        ? within(mobileShell).queryByTitle(pinballPageContent.embedTitle)
+        ? within(mobileShell).queryByTestId("pinball-local-runtime")
         : null
     ).toBeNull();
+    expect(screen.queryByTitle("Play 3D Pinball: Space Cadet")).toBeNull();
   });
 
-  it("shows the mobile warning card first and mounts the mobile embed after Try Anyway", () => {
+  it("shows the mobile warning card first and mounts the local runtime after Try Anyway", () => {
     installMatchMedia(false);
 
     render(
       <PinballGameShell
-        embedSrc={pinballPageContent.embedSrc}
-        embedTitle={pinballPageContent.embedTitle}
         mobileFallback={pinballPageContent.mobileFallback}
       />
     );
@@ -95,33 +92,28 @@ describe("PinballGameShell", () => {
       within(mobileShell).getByText("Requires keyboard (Z, /, Space).")
     ).toBeDefined();
     expect(
-      within(mobileShell).queryByTitle(pinballPageContent.embedTitle)
+      within(mobileShell).queryByTestId("pinball-local-runtime")
     ).toBeNull();
-    expect(screen.queryByTitle(pinballPageContent.embedTitle)).toBeNull();
-    expect(
-      desktopShell
-        ? within(desktopShell).queryByTitle(pinballPageContent.embedTitle)
-        : null
-    ).toBeNull();
+    expect(screen.queryByTitle("Play 3D Pinball: Space Cadet")).toBeNull();
+    expect(desktopShell).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Try Anyway" }));
 
     expect(within(mobileShell).queryByText("Best on Desktop")).toBeNull();
-    expect(within(mobileShell).getByTitle(pinballPageContent.embedTitle)).toBeDefined();
-    expect(screen.getAllByTitle(pinballPageContent.embedTitle)).toHaveLength(1);
+    expect(within(mobileShell).getByTestId("pinball-local-runtime")).toBeDefined();
+    expect(screen.getAllByTestId("pinball-local-runtime")).toHaveLength(2);
   });
 
   it("renders a desktop shell placeholder on the server without mounting any iframe", () => {
     const markup = renderToStaticMarkup(
       <PinballGameShell
-        embedSrc={pinballPageContent.embedSrc}
-        embedTitle={pinballPageContent.embedTitle}
         mobileFallback={pinballPageContent.mobileFallback}
       />
     );
 
     expect(markup).toContain('data-testid="desktop-game-shell"');
-    expect(markup).toContain("Loading game...");
+    expect(markup).toContain("Local Game Core");
+    expect(markup).toContain("Phase: ready");
     expect(markup).not.toContain("<iframe");
   });
 });

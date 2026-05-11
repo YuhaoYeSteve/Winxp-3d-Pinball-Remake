@@ -21,8 +21,6 @@ export interface PinballPageContent {
   title: string;
   subtitle: string;
   labels: PinballLabel[];
-  embedSrc: string;
-  embedTitle: string;
   controlsHeading: string;
   controlItems: PinballControlItem[];
   mobileFallback: PinballMobileFallback;

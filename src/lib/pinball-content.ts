@@ -3,13 +3,11 @@ import type { PinballPageContent } from "@/types/pinball";
 export const pinballPageContent: PinballPageContent = {
   title: "3D Pinball: Space Cadet",
   subtitle:
-    "The Windows pinball game bundled with Windows 95-XP, playable in your browser.",
+    "A local Space Cadet game core experiment focused on physics, flippers, and the main table area.",
   labels: [
     { text: "Free", tone: "success" },
-    { text: "Play in Browser", tone: "accent" },
+    { text: "Local Runtime", tone: "accent" },
   ],
-  embedSrc: "https://online-pinball.com/games/pinball/SpaceCadetPinball.html",
-  embedTitle: "Play 3D Pinball: Space Cadet",
   controlsHeading: "Controls",
   controlItems: [
     { keyLabel: "Z", action: "Left Flipper" },

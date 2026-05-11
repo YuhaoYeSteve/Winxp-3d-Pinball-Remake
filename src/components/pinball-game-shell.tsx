@@ -1,78 +1,25 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 
-import { PinballEmbed } from "@/components/pinball-embed";
+import { PinballLocalCanvas } from "@/components/pinball-local-canvas";
 import { cn } from "@/lib/utils";
 import type { PinballMobileFallback } from "@/types/pinball";
 
 const shellSurfaceClassName =
   "relative aspect-[4/3] overflow-hidden rounded-2xl bg-pinball-shell shadow-[var(--pinball-shell-shadow)]";
-const desktopBreakpointQuery = "(min-width: 640px)";
-
-const getDesktopSnapshot = () => {
-  if (typeof window === "undefined") {
-    return false;
-  }
-
-  if (typeof window.matchMedia === "function") {
-    return window.matchMedia(desktopBreakpointQuery).matches;
-  }
-
-  return window.innerWidth >= 640;
-};
-
-const subscribeToViewport = (onStoreChange: () => void) => {
-  if (typeof window === "undefined") {
-    return () => undefined;
-  }
-
-  if (typeof window.matchMedia === "function") {
-    const mediaQueryList = window.matchMedia(desktopBreakpointQuery);
-    const handleChange = () => onStoreChange();
-
-    if (typeof mediaQueryList.addEventListener === "function") {
-      mediaQueryList.addEventListener("change", handleChange);
-    } else {
-      mediaQueryList.addListener(handleChange);
-    }
-
-    return () => {
-      if (typeof mediaQueryList.removeEventListener === "function") {
-        mediaQueryList.removeEventListener("change", handleChange);
-      } else {
-        mediaQueryList.removeListener(handleChange);
-      }
-    };
-  }
-
-  window.addEventListener("resize", onStoreChange);
-
-  return () => {
-    window.removeEventListener("resize", onStoreChange);
-  };
-};
 
 export interface PinballGameShellProps {
-  embedSrc: string;
-  embedTitle: string;
   mobileFallback: PinballMobileFallback;
   className?: string;
 }
 
 export function PinballGameShell({
-  embedSrc,
-  embedTitle,
   mobileFallback,
   className,
 }: PinballGameShellProps) {
   const shellRef = useRef<HTMLDivElement>(null);
-  const [showMobileEmbed, setShowMobileEmbed] = useState(false);
-  const isDesktop = useSyncExternalStore(
-    subscribeToViewport,
-    getDesktopSnapshot,
-    () => false
-  );
+  const [showMobileRuntime, setShowMobileRuntime] = useState(false);
 
   const handleFullscreen = () => {
     const shellElement = shellRef.current;
@@ -92,11 +39,7 @@ export function PinballGameShell({
           data-testid="desktop-game-shell"
           ref={shellRef}
         >
-          <PinballEmbed
-            mountIframe={isDesktop}
-            src={embedSrc}
-            title={embedTitle}
-          />
+          <PinballLocalCanvas />
 
           <button
             className="absolute top-4 right-4 rounded-lg bg-black/80 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-black/90"
@@ -110,8 +53,8 @@ export function PinballGameShell({
 
       <div className="sm:hidden">
         <div className={shellSurfaceClassName} data-testid="mobile-game-shell">
-          {showMobileEmbed ? (
-            <PinballEmbed src={embedSrc} title={embedTitle} />
+          {showMobileRuntime ? (
+            <PinballLocalCanvas />
           ) : (
             <div className="flex h-full flex-col items-center justify-center px-6 py-10 text-center">
               <div className="space-y-3">
@@ -125,7 +68,7 @@ export function PinballGameShell({
 
               <button
                 className="mt-6 inline-flex items-center justify-center rounded-lg bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-white/90"
-                onClick={() => setShowMobileEmbed(true)}
+                onClick={() => setShowMobileRuntime(true)}
                 type="button"
               >
                 {mobileFallback.ctaLabel}

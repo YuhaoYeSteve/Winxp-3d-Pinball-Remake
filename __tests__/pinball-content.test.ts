@@ -2,14 +2,13 @@ import { describe, expect, it } from "vitest";
 import { pinballPageContent } from "@/lib/pinball-content";
 
 describe("pinballPageContent", () => {
-  it("uses the real title, subtitle, and embed source", () => {
+  it("uses the local runtime title and subtitle contract", () => {
     expect(pinballPageContent.title).toBe("3D Pinball: Space Cadet");
     expect(pinballPageContent.subtitle).toBe(
-      "The Windows pinball game bundled with Windows 95-XP, playable in your browser."
+      "A local Space Cadet game core experiment focused on physics, flippers, and the main table area."
     );
-    expect(pinballPageContent.embedSrc).toBe(
-      "https://online-pinball.com/games/pinball/SpaceCadetPinball.html"
-    );
+    expect("embedSrc" in pinballPageContent).toBe(false);
+    expect("embedTitle" in pinballPageContent).toBe(false);
   });
 
   it("contains the full control list", () => {

@@ -55,8 +55,6 @@ describe("Home", () => {
 
     expect(mockedComponents.shell).toHaveBeenCalledOnce()
     expect(mockedComponents.shell.mock.calls[0][0]).toEqual({
-      embedSrc: pinballPageContent.embedSrc,
-      embedTitle: pinballPageContent.embedTitle,
       mobileFallback: pinballPageContent.mobileFallback,
     })
 
