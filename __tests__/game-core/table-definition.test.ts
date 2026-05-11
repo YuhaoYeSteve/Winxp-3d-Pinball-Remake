@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { engineDefaults } from "@/game/config/engine-defaults";
 import { spaceCadetTuning } from "@/game/config/space-cadet-tuning";
+import { createSpaceCadetMainTable } from "@/game/table/space-cadet-main-table";
 import {
   validateTableDefinition,
   type TableDefinition,
@@ -90,5 +91,14 @@ describe("game core config contracts", () => {
     expect(() => validateTableDefinition(table)).toThrow(
       "drainZoneId must reference a zone with kind='drain'"
     );
+  });
+
+  it("includes flippers, bumpers, a plunger lane, and a drain zone", () => {
+    const table = createSpaceCadetMainTable();
+
+    expect(table.flippers).toHaveLength(2);
+    expect(table.bumpers.length).toBeGreaterThanOrEqual(2);
+    expect(table.plungerLane.id).toBe("plunger-lane");
+    expect(table.drainZoneId).toBe("drain-zone");
   });
 });
