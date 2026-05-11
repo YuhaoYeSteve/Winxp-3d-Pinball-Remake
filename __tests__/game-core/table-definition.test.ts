@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { engineDefaults } from "@/game/config/engine-defaults";
 import { spaceCadetTuning } from "@/game/config/space-cadet-tuning";
-import type { TableDefinition } from "@/game/types/table";
+import {
+  validateTableDefinition,
+  type TableDefinition,
+} from "@/game/types/table";
 
 describe("game core config contracts", () => {
   it("exposes sane engine defaults", () => {
@@ -12,11 +15,14 @@ describe("game core config contracts", () => {
   });
 
   it("exposes space cadet tuning values", () => {
-    expect(spaceCadetTuning.flippers.left.maxAngle).toBeGreaterThan(0);
+    expect(spaceCadetTuning.flippers.left.activeAngle).toBe(0.72);
+    expect(spaceCadetTuning.flippers.left.idleAngle).toBe(-0.28);
+    expect(spaceCadetTuning.flippers.right.activeAngle).toBe(3.42);
+    expect(spaceCadetTuning.flippers.right.idleAngle).toBe(4.38);
     expect(spaceCadetTuning.plunger.maxPull).toBeGreaterThan(0);
   });
 
-  it("accepts a table definition shape", () => {
+  it("accepts a valid table definition at runtime", () => {
     const table: TableDefinition = {
       id: "main-table",
       width: 1000,
@@ -26,7 +32,16 @@ describe("game core config contracts", () => {
       flippers: [],
       bumpers: [],
       targets: [],
-      zones: [],
+      zones: [
+        {
+          id: "drain-zone",
+          kind: "drain",
+          x: 220,
+          y: 1290,
+          width: 500,
+          height: 40,
+        },
+      ],
       plungerLane: {
         id: "plunger-lane",
         x: 900,
@@ -38,6 +53,42 @@ describe("game core config contracts", () => {
       drainZoneId: "drain-zone",
     };
 
-    expect(table.drainZoneId).toBe("drain-zone");
+    expect(validateTableDefinition(table)).toBe(table);
+  });
+
+  it("rejects a table when drainZoneId does not point to a drain zone", () => {
+    const table: TableDefinition = {
+      id: "main-table",
+      width: 1000,
+      height: 1400,
+      gravity: { x: 0, y: 1 },
+      staticBodies: [],
+      flippers: [],
+      bumpers: [],
+      targets: [],
+      zones: [
+        {
+          id: "score-zone",
+          kind: "score",
+          x: 220,
+          y: 1290,
+          width: 500,
+          height: 40,
+        },
+      ],
+      plungerLane: {
+        id: "plunger-lane",
+        x: 900,
+        y: 80,
+        width: 64,
+        height: 1120,
+      },
+      spawn: { x: 930, y: 1080 },
+      drainZoneId: "score-zone",
+    };
+
+    expect(() => validateTableDefinition(table)).toThrow(
+      "drainZoneId must reference a zone with kind='drain'"
+    );
   });
 });

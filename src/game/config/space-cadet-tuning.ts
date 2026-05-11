@@ -1,13 +1,13 @@
 export const spaceCadetTuning = {
   flippers: {
     left: {
-      maxAngle: 0.72,
-      restAngle: -0.28,
+      activeAngle: 0.72,
+      idleAngle: -0.28,
       angularVelocity: 0.22,
     },
     right: {
-      maxAngle: 3.42,
-      restAngle: 4.38,
+      activeAngle: 3.42,
+      idleAngle: 4.38,
       angularVelocity: 0.22,
     },
   },

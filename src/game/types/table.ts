@@ -59,3 +59,13 @@ export interface TableDefinition {
   spawn: Vector2;
   drainZoneId: string;
 }
+
+export function validateTableDefinition(table: TableDefinition): TableDefinition {
+  const drainZone = table.zones.find((zone) => zone.id === table.drainZoneId);
+
+  if (!drainZone || drainZone.kind !== "drain") {
+    throw new Error("drainZoneId must reference a zone with kind='drain'");
+  }
+
+  return table;
+}
