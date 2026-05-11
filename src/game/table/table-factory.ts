@@ -2,7 +2,10 @@ import Matter from "matter-js";
 
 import { BodyRegistry } from "@/game/physics/body-registry";
 import type { PhysicsWorld } from "@/game/physics/world";
-import type { TableDefinition } from "@/game/types/table";
+import {
+  validateTableDefinition,
+  type TableDefinition,
+} from "@/game/types/table";
 
 export interface BuiltTable {
   flippers: { id: string }[];
@@ -12,11 +15,12 @@ export interface BuiltTable {
 }
 
 export function buildTable(world: PhysicsWorld, table: TableDefinition): BuiltTable {
+  const validatedTable = validateTableDefinition(table);
   const bodyRegistry = new BodyRegistry();
   const floor = Matter.Bodies.rectangle(
-    table.width / 2,
-    table.height + 20,
-    table.width,
+    validatedTable.width / 2,
+    validatedTable.height + 20,
+    validatedTable.width,
     40,
     { isStatic: true }
   );
@@ -25,9 +29,9 @@ export function buildTable(world: PhysicsWorld, table: TableDefinition): BuiltTa
   bodyRegistry.register("floor", floor);
 
   return {
-    flippers: table.flippers.map((flipper) => ({ id: flipper.id })),
-    bumpers: table.bumpers.map((bumper) => ({ id: bumper.id })),
-    drainZone: { id: table.drainZoneId },
+    flippers: validatedTable.flippers.map((flipper) => ({ id: flipper.id })),
+    bumpers: validatedTable.bumpers.map((bumper) => ({ id: bumper.id })),
+    drainZone: { id: validatedTable.drainZoneId },
     bodyRegistry,
   };
 }
