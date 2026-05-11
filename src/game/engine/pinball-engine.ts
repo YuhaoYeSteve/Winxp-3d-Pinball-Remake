@@ -18,7 +18,7 @@ export function createPinballEngine(): PinballEngine {
       state = reduceGameAction(state, action);
     },
     getSnapshot() {
-      return state;
+      return { ...state };
     },
   };
 }

@@ -63,4 +63,19 @@ describe("pinball engine runtime", () => {
     engine.dispatch("startGame");
     expect(engine.getSnapshot().phase).toBe("serving");
   });
+
+  it("returns a defensive snapshot so external mutation does not leak back in", () => {
+    const engine = createPinballEngine();
+    const snapshot = engine.getSnapshot();
+
+    snapshot.phase = "game-over";
+    snapshot.score = 999_999;
+
+    expect(engine.getSnapshot()).toEqual({
+      phase: "ready",
+      score: 0,
+      ballsRemaining: 3,
+      currentBall: 0,
+    });
+  });
 });

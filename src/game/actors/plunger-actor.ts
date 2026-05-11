@@ -1,8 +1,14 @@
 import type { Vector2 } from "@/game/types/core";
 
+export interface PlungerReleaseResult {
+  impulse: Vector2;
+  pullAmount: number;
+  launchForce: number;
+}
+
 export interface PlungerActor {
   pull(amount: number): void;
-  release(): Vector2;
+  release(): PlungerReleaseResult;
   getPullAmount(): number;
 }
 
@@ -17,7 +23,11 @@ export function createPlungerActor(
       pullAmount = Math.max(0, Math.min(maxPull, amount));
     },
     release() {
-      const output = { x: 0, y: -pullAmount * launchForce };
+      const output = {
+        impulse: { x: 0, y: -pullAmount * launchForce },
+        pullAmount,
+        launchForce,
+      };
       pullAmount = 0;
       return output;
     },
