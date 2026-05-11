@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 import { PinballLocalCanvas } from "@/components/pinball-local-canvas";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,50 @@ import type { PinballMobileFallback } from "@/types/pinball";
 
 const shellSurfaceClassName =
   "relative aspect-[4/3] overflow-hidden rounded-2xl bg-pinball-shell shadow-[var(--pinball-shell-shadow)]";
+const desktopBreakpointQuery = "(min-width: 640px)";
+
+const getDesktopSnapshot = () => {
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  if (typeof window.matchMedia === "function") {
+    return window.matchMedia(desktopBreakpointQuery).matches;
+  }
+
+  return window.innerWidth >= 640;
+};
+
+const subscribeToViewport = (onStoreChange: () => void) => {
+  if (typeof window === "undefined") {
+    return () => undefined;
+  }
+
+  if (typeof window.matchMedia === "function") {
+    const mediaQueryList = window.matchMedia(desktopBreakpointQuery);
+    const handleChange = () => onStoreChange();
+
+    if (typeof mediaQueryList.addEventListener === "function") {
+      mediaQueryList.addEventListener("change", handleChange);
+    } else {
+      mediaQueryList.addListener(handleChange);
+    }
+
+    return () => {
+      if (typeof mediaQueryList.removeEventListener === "function") {
+        mediaQueryList.removeEventListener("change", handleChange);
+      } else {
+        mediaQueryList.removeListener(handleChange);
+      }
+    };
+  }
+
+  window.addEventListener("resize", onStoreChange);
+
+  return () => {
+    window.removeEventListener("resize", onStoreChange);
+  };
+};
 
 export interface PinballGameShellProps {
   mobileFallback: PinballMobileFallback;
@@ -20,6 +64,11 @@ export function PinballGameShell({
 }: PinballGameShellProps) {
   const shellRef = useRef<HTMLDivElement>(null);
   const [showMobileRuntime, setShowMobileRuntime] = useState(false);
+  const isDesktop = useSyncExternalStore(
+    subscribeToViewport,
+    getDesktopSnapshot,
+    () => false
+  );
 
   const handleFullscreen = () => {
     const shellElement = shellRef.current;
@@ -39,7 +88,16 @@ export function PinballGameShell({
           data-testid="desktop-game-shell"
           ref={shellRef}
         >
-          <PinballLocalCanvas />
+          {isDesktop ? (
+            <PinballLocalCanvas />
+          ) : (
+            <div
+              className="flex h-full w-full items-center justify-center bg-pinball-shell text-sm text-white/60"
+              data-testid="desktop-runtime-placeholder"
+            >
+              Loading game...
+            </div>
+          )}
 
           <button
             className="absolute top-4 right-4 rounded-lg bg-black/80 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-black/90"

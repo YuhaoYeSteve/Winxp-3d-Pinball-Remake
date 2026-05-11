@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PinballGameShell } from "@/components/pinball-game-shell";
+import * as gameRuntimeStoreModule from "@/game/render/game-runtime-store";
 import { pinballPageContent } from "@/lib/pinball-content";
 
 const installMatchMedia = (matches: boolean) => {
@@ -77,6 +78,10 @@ describe("PinballGameShell", () => {
 
   it("shows the mobile warning card first and mounts the local runtime after Try Anyway", () => {
     installMatchMedia(false);
+    const createRuntimeStoreSpy = vi.spyOn(
+      gameRuntimeStoreModule,
+      "createGameRuntimeStore"
+    );
 
     render(
       <PinballGameShell
@@ -94,6 +99,8 @@ describe("PinballGameShell", () => {
     expect(
       within(mobileShell).queryByTestId("pinball-local-runtime")
     ).toBeNull();
+    expect(createRuntimeStoreSpy).toHaveBeenCalledTimes(0);
+    expect(screen.queryAllByTestId("pinball-local-runtime")).toHaveLength(0);
     expect(screen.queryByTitle("Play 3D Pinball: Space Cadet")).toBeNull();
     expect(desktopShell).not.toBeNull();
 
@@ -101,7 +108,8 @@ describe("PinballGameShell", () => {
 
     expect(within(mobileShell).queryByText("Best on Desktop")).toBeNull();
     expect(within(mobileShell).getByTestId("pinball-local-runtime")).toBeDefined();
-    expect(screen.getAllByTestId("pinball-local-runtime")).toHaveLength(2);
+    expect(createRuntimeStoreSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId("pinball-local-runtime")).toHaveLength(1);
   });
 
   it("renders a desktop shell placeholder on the server without mounting any iframe", () => {
@@ -112,8 +120,9 @@ describe("PinballGameShell", () => {
     );
 
     expect(markup).toContain('data-testid="desktop-game-shell"');
-    expect(markup).toContain("Local Game Core");
-    expect(markup).toContain("Phase: ready");
+    expect(markup).toContain('data-testid="desktop-runtime-placeholder"');
+    expect(markup).toContain("Loading game...");
+    expect(markup).not.toContain("Local Game Core");
     expect(markup).not.toContain("<iframe");
   });
 });
