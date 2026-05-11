@@ -1,13 +1,23 @@
+import type { GameStateSnapshot } from "@/game/gameplay/game-state-machine";
+
 export interface ScoreBoard {
-  total: number;
+  read(snapshot: GameStateSnapshot): number;
 }
 
 export function createScoreBoard(): ScoreBoard {
-  return { total: 0 };
+  return {
+    read(snapshot) {
+      return snapshot.score;
+    },
+  };
 }
 
-export function awardScore(board: ScoreBoard, value: number): ScoreBoard {
+export function awardScore(
+  snapshot: GameStateSnapshot,
+  value: number
+): GameStateSnapshot {
   return {
-    total: board.total + value,
+    ...snapshot,
+    score: snapshot.score + value,
   };
 }

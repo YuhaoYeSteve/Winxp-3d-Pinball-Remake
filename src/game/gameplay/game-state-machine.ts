@@ -9,6 +9,13 @@ export interface GameStateSnapshot {
 }
 
 export type GameStateAction =
+  | "leftFlipperPressed"
+  | "leftFlipperReleased"
+  | "rightFlipperPressed"
+  | "rightFlipperReleased"
+  | "plungerPullStart"
+  | "plungerPullUpdate"
+  | "plungerRelease"
   | "startGame"
   | "ball-drained"
   | "pauseGame"
@@ -37,6 +44,10 @@ export function reduceGameAction(
   }
 
   if (action === "ball-drained") {
+    if (state.phase !== "playing") {
+      return state;
+    }
+
     if (state.ballsRemaining <= 1) {
       return {
         ...state,
@@ -47,7 +58,7 @@ export function reduceGameAction(
 
     return {
       ...state,
-      phase: "serving",
+      phase: "ball-drained",
       ballsRemaining: state.ballsRemaining - 1,
       currentBall: state.currentBall + 1,
     };

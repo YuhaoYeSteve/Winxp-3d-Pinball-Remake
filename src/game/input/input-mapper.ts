@@ -14,10 +14,22 @@ const keyUpMap: Record<string, GameAction> = {
   " ": "plungerRelease",
 };
 
+function normalizeKey(key: string): string {
+  if (key === " " || key === "Space" || key === "Spacebar") {
+    return " ";
+  }
+
+  if (key === "/" || key === "Slash") {
+    return "/";
+  }
+
+  return key.length === 1 ? key.toLowerCase() : key.toUpperCase();
+}
+
 export function mapKeyDownToAction(key: string): GameAction | null {
-  return keyDownMap[key] ?? null;
+  return keyDownMap[normalizeKey(key)] ?? null;
 }
 
 export function mapKeyUpToAction(key: string): GameAction | null {
-  return keyUpMap[key] ?? null;
+  return keyUpMap[normalizeKey(key)] ?? null;
 }
