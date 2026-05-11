@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { engineDefaults } from "@/game/config/engine-defaults";
+import { createPinballEngine } from "@/game/engine/pinball-engine";
 import { createPhysicsWorld } from "@/game/physics/world";
 import { createSpaceCadetMainTable } from "@/game/table/space-cadet-main-table";
 import { buildTable } from "@/game/table/table-factory";
@@ -51,5 +52,15 @@ describe("physics world skeleton", () => {
     expect(() => buildTable(world, invalidTable)).toThrow(
       "drainZoneId must reference a zone with kind='drain'"
     );
+  });
+});
+
+describe("pinball engine runtime", () => {
+  it("starts in ready and enters serving on startGame", () => {
+    const engine = createPinballEngine();
+
+    expect(engine.getSnapshot().phase).toBe("ready");
+    engine.dispatch("startGame");
+    expect(engine.getSnapshot().phase).toBe("serving");
   });
 });
