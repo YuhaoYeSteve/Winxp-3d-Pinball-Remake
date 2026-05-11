@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -6,21 +6,67 @@ import { PinballGameShell } from "@/components/pinball-game-shell";
 import * as gameRuntimeStoreModule from "@/game/render/game-runtime-store";
 import { pinballPageContent } from "@/lib/pinball-content";
 
-const installMatchMedia = (matches: boolean) => {
+const installMatchMediaController = (initialMatches: boolean) => {
+  let matches = initialMatches;
+  const listeners = new Set<() => void>();
+
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     writable: true,
     value: vi.fn().mockImplementation((query: string) => ({
-      matches,
+      get matches() {
+        return matches;
+      },
       media: query,
       onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
+      addEventListener: vi.fn((event: string, listener: () => void) => {
+        if (event === "change") {
+          listeners.add(listener);
+        }
+      }),
+      removeEventListener: vi.fn((event: string, listener: () => void) => {
+        if (event === "change") {
+          listeners.delete(listener);
+        }
+      }),
+      addListener: vi.fn((listener: () => void) => {
+        listeners.add(listener);
+      }),
+      removeListener: vi.fn((listener: () => void) => {
+        listeners.delete(listener);
+      }),
       dispatchEvent: vi.fn(),
     })),
   });
+
+  return {
+    setMatches(nextMatches: boolean) {
+      matches = nextMatches;
+
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+  };
+};
+
+const createRuntimeStoreDouble = () => {
+  const snapshot = {
+    phase: "ready" as const,
+    currentBall: 1,
+    ballsRemaining: 2,
+    score: 0,
+    isPaused: false,
+  };
+
+  return {
+    engine: {} as never,
+    start: vi.fn(),
+    dispose: vi.fn(),
+    subscribe: vi.fn(() => () => undefined),
+    getSnapshot: vi.fn(() => snapshot),
+    dispatch: vi.fn(),
+  };
 };
 
 describe("PinballGameShell", () => {
@@ -31,7 +77,7 @@ describe("PinballGameShell", () => {
   it("requests fullscreen from the desktop shell when the overlay button is pressed", () => {
     const fullscreenTargets: string[] = [];
 
-    installMatchMedia(true);
+    installMatchMediaController(true);
 
     Object.defineProperty(HTMLElement.prototype, "requestFullscreen", {
       configurable: true,
@@ -52,8 +98,12 @@ describe("PinballGameShell", () => {
     expect(fullscreenTargets).toEqual(["desktop-game-shell"]);
   });
 
-  it("renders only the desktop local runtime path when the desktop breakpoint matches", () => {
-    installMatchMedia(true);
+  it("starts one desktop runtime when the desktop breakpoint matches", () => {
+    const runtime = createRuntimeStoreDouble();
+    const createRuntimeStoreSpy = vi
+      .spyOn(gameRuntimeStoreModule, "createGameRuntimeStore")
+      .mockReturnValue(runtime);
+    installMatchMediaController(true);
 
     render(
       <PinballGameShell
@@ -67,6 +117,9 @@ describe("PinballGameShell", () => {
     expect(
       within(desktopShell).getByTestId("pinball-local-runtime")
     ).toBeDefined();
+    expect(createRuntimeStoreSpy).toHaveBeenCalledTimes(1);
+    expect(runtime.start).toHaveBeenCalledTimes(1);
+    expect(runtime.dispose).toHaveBeenCalledTimes(0);
     expect(screen.getAllByTestId("pinball-local-runtime")).toHaveLength(1);
     expect(
       mobileShell
@@ -77,11 +130,11 @@ describe("PinballGameShell", () => {
   });
 
   it("shows the mobile warning card first and mounts the local runtime after Try Anyway", () => {
-    installMatchMedia(false);
-    const createRuntimeStoreSpy = vi.spyOn(
-      gameRuntimeStoreModule,
-      "createGameRuntimeStore"
-    );
+    const runtime = createRuntimeStoreDouble();
+    const createRuntimeStoreSpy = vi
+      .spyOn(gameRuntimeStoreModule, "createGameRuntimeStore")
+      .mockReturnValue(runtime);
+    installMatchMediaController(false);
 
     render(
       <PinballGameShell
@@ -109,7 +162,95 @@ describe("PinballGameShell", () => {
     expect(within(mobileShell).queryByText("Best on Desktop")).toBeNull();
     expect(within(mobileShell).getByTestId("pinball-local-runtime")).toBeDefined();
     expect(createRuntimeStoreSpy).toHaveBeenCalledTimes(1);
+    expect(runtime.start).toHaveBeenCalledTimes(1);
+    expect(runtime.dispose).toHaveBeenCalledTimes(0);
     expect(screen.getAllByTestId("pinball-local-runtime")).toHaveLength(1);
+  });
+
+  it("reuses the same runtime when mobile Try Anyway is followed by a resize to desktop", () => {
+    const runtime = createRuntimeStoreDouble();
+    const createRuntimeStoreSpy = vi
+      .spyOn(gameRuntimeStoreModule, "createGameRuntimeStore")
+      .mockReturnValue(runtime);
+    const viewport = installMatchMediaController(false);
+
+    render(
+      <PinballGameShell
+        mobileFallback={pinballPageContent.mobileFallback}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Try Anyway" }));
+
+    expect(createRuntimeStoreSpy).toHaveBeenCalledTimes(1);
+    expect(runtime.start).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId("pinball-local-runtime")).toHaveLength(1);
+
+    act(() => {
+      viewport.setMatches(true);
+    });
+
+    expect(createRuntimeStoreSpy).toHaveBeenCalledTimes(1);
+    expect(runtime.start).toHaveBeenCalledTimes(1);
+    expect(runtime.dispose).toHaveBeenCalledTimes(0);
+    expect(screen.getAllByTestId("pinball-local-runtime")).toHaveLength(1);
+    expect(
+      within(screen.getByTestId("desktop-game-shell")).getByTestId(
+        "pinball-local-runtime"
+      )
+    ).toBeDefined();
+  });
+
+  it("disposes the current runtime when desktop mode shrinks back to the mobile warning state", () => {
+    const desktopRuntime = createRuntimeStoreDouble();
+    const mobileRuntime = createRuntimeStoreDouble();
+    const createRuntimeStoreSpy = vi
+      .spyOn(gameRuntimeStoreModule, "createGameRuntimeStore")
+      .mockReturnValueOnce(desktopRuntime)
+      .mockReturnValueOnce(mobileRuntime);
+    const viewport = installMatchMediaController(true);
+
+    render(
+      <PinballGameShell
+        mobileFallback={pinballPageContent.mobileFallback}
+      />
+    );
+
+    expect(createRuntimeStoreSpy).toHaveBeenCalledTimes(1);
+    expect(desktopRuntime.start).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      viewport.setMatches(false);
+    });
+
+    expect(desktopRuntime.dispose).toHaveBeenCalledTimes(1);
+    expect(screen.queryAllByTestId("pinball-local-runtime")).toHaveLength(0);
+    expect(screen.getByText("Best on Desktop")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try Anyway" }));
+
+    expect(createRuntimeStoreSpy).toHaveBeenCalledTimes(2);
+    expect(mobileRuntime.start).toHaveBeenCalledTimes(1);
+    expect(mobileRuntime.dispose).toHaveBeenCalledTimes(0);
+    expect(screen.getAllByTestId("pinball-local-runtime")).toHaveLength(1);
+  });
+
+  it("disposes the current runtime when the shell unmounts", () => {
+    const runtime = createRuntimeStoreDouble();
+    vi.spyOn(gameRuntimeStoreModule, "createGameRuntimeStore").mockReturnValue(
+      runtime
+    );
+    installMatchMediaController(true);
+
+    const { unmount } = render(
+      <PinballGameShell
+        mobileFallback={pinballPageContent.mobileFallback}
+      />
+    );
+
+    unmount();
+
+    expect(runtime.dispose).toHaveBeenCalledTimes(1);
   });
 
   it("renders a desktop shell placeholder on the server without mounting any iframe", () => {

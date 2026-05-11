@@ -1,16 +1,19 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
-import { createGameRuntimeStore } from "@/game/render/game-runtime-store";
+import type { GameRuntimeStore } from "@/game/render/game-runtime-store";
 import { cn } from "@/lib/utils";
 
 export interface PinballLocalCanvasProps {
+  runtime: GameRuntimeStore;
   className?: string;
 }
 
-export function PinballLocalCanvas({ className }: PinballLocalCanvasProps) {
-  const runtime = useMemo(() => createGameRuntimeStore(), []);
+export function PinballLocalCanvas({
+  runtime,
+  className,
+}: PinballLocalCanvasProps) {
   const snapshot = useSyncExternalStore(
     runtime.subscribe,
     runtime.getSnapshot,

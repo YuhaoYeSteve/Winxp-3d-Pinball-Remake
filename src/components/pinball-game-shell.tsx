@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { PinballLocalCanvas } from "@/components/pinball-local-canvas";
+import { createGameRuntimeStore } from "@/game/render/game-runtime-store";
 import { cn } from "@/lib/utils";
 import type { PinballMobileFallback } from "@/types/pinball";
 
@@ -69,6 +70,25 @@ export function PinballGameShell({
     getDesktopSnapshot,
     () => false
   );
+  const shouldRenderRuntime = isDesktop || showMobileRuntime;
+  const runtime = useMemo(() => {
+    if (!shouldRenderRuntime) {
+      return null;
+    }
+
+    return createGameRuntimeStore();
+  }, [shouldRenderRuntime]);
+
+  useEffect(() => {
+    if (!runtime) {
+      return;
+    }
+
+    runtime.start();
+    return () => {
+      runtime.dispose();
+    };
+  }, [runtime]);
 
   const handleFullscreen = () => {
     const shellElement = shellRef.current;
@@ -88,8 +108,8 @@ export function PinballGameShell({
           data-testid="desktop-game-shell"
           ref={shellRef}
         >
-          {isDesktop ? (
-            <PinballLocalCanvas />
+          {isDesktop && runtime ? (
+            <PinballLocalCanvas runtime={runtime} />
           ) : (
             <div
               className="flex h-full w-full items-center justify-center bg-pinball-shell text-sm text-white/60"
@@ -111,8 +131,8 @@ export function PinballGameShell({
 
       <div className="sm:hidden">
         <div className={shellSurfaceClassName} data-testid="mobile-game-shell">
-          {showMobileRuntime ? (
-            <PinballLocalCanvas />
+          {!isDesktop && showMobileRuntime && runtime ? (
+            <PinballLocalCanvas runtime={runtime} />
           ) : (
             <div className="flex h-full flex-col items-center justify-center px-6 py-10 text-center">
               <div className="space-y-3">

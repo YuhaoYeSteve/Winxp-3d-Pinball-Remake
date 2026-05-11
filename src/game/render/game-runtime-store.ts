@@ -6,6 +6,8 @@ import type {
 
 export interface GameRuntimeStore {
   engine: PinballEngine;
+  start(): void;
+  dispose(): void;
   subscribe(listener: () => void): () => void;
   getSnapshot(): GameStateSnapshot;
   dispatch(action: GameStateAction): void;
@@ -15,6 +17,8 @@ export function createGameRuntimeStore(): GameRuntimeStore {
   const engine = createPinballEngine();
   const listeners = new Set<() => void>();
   let snapshot = engine.getSnapshot();
+  let isDisposed = false;
+  let hasStarted = false;
 
   const emitChange = () => {
     for (const listener of listeners) {
@@ -22,9 +26,35 @@ export function createGameRuntimeStore(): GameRuntimeStore {
     }
   };
 
+  const syncSnapshot = () => {
+    snapshot = engine.getSnapshot();
+  };
+
   return {
     engine,
+    start() {
+      if (isDisposed || hasStarted) {
+        return;
+      }
+
+      hasStarted = true;
+      syncSnapshot();
+      emitChange();
+    },
+    dispose() {
+      if (isDisposed) {
+        return;
+      }
+
+      isDisposed = true;
+      hasStarted = false;
+      listeners.clear();
+    },
     subscribe(listener) {
+      if (isDisposed) {
+        return () => undefined;
+      }
+
       listeners.add(listener);
 
       return () => {
@@ -35,8 +65,12 @@ export function createGameRuntimeStore(): GameRuntimeStore {
       return snapshot;
     },
     dispatch(action) {
+      if (isDisposed) {
+        return;
+      }
+
       engine.dispatch(action);
-      snapshot = engine.getSnapshot();
+      syncSnapshot();
       emitChange();
     },
   };
