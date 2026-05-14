@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PinballGameShell } from "@/components/pinball-game-shell";
+import type { PinballRenderSnapshot } from "@/game/engine/pinball-engine";
 import * as gameRuntimeStoreModule from "@/game/render/game-runtime-store";
 import { pinballPageContent } from "@/lib/pinball-content";
 
@@ -51,12 +52,26 @@ const installMatchMediaController = (initialMatches: boolean) => {
 };
 
 const createRuntimeStoreDouble = () => {
-  const snapshot = {
-    phase: "ready" as const,
-    currentBall: 1,
-    ballsRemaining: 2,
-    score: 0,
-    isPaused: false,
+  const snapshot: PinballRenderSnapshot = {
+    game: {
+      phase: "ready",
+      currentBall: 1,
+      ballsRemaining: 2,
+      score: 0,
+    },
+    table: {
+      id: "test-table",
+      width: 1000,
+      height: 1400,
+    },
+    staticBodies: [],
+    flippers: [],
+    ball: null,
+    plunger: {
+      laneId: "plunger-lane",
+      pullAmount: 0,
+      maxPull: 140,
+    },
   };
 
   return {

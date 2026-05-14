@@ -27,13 +27,17 @@ describe("physics world skeleton", () => {
       gravityScale: engineDefaults.gravityScale,
     });
     const built = buildTable(world, table);
-    const floor = built.bodyRegistry.get("floor");
+    const floorLeft = built.bodyRegistry.get("floor-left");
+    const floorRight = built.bodyRegistry.get("floor-right");
 
     expect(built.flippers).toHaveLength(2);
     expect(built.bumpers.length).toBeGreaterThanOrEqual(2);
     expect(built.drainZone.id).toBe("drain-zone");
-    expect(floor).toBeDefined();
-    expect(world.world.bodies).toContain(floor);
+    expect(floorLeft).toBeDefined();
+    expect(floorRight).toBeDefined();
+    expect(world.world.bodies).toEqual(
+      expect.arrayContaining([floorLeft, floorRight])
+    );
   });
 
   it("fails fast when buildTable receives an invalid table definition", () => {
@@ -59,23 +63,29 @@ describe("pinball engine runtime", () => {
   it("starts in ready and enters serving on startGame", () => {
     const engine = createPinballEngine();
 
-    expect(engine.getSnapshot().phase).toBe("ready");
+    expect(engine.getSnapshot().game.phase).toBe("ready");
     engine.dispatch("startGame");
-    expect(engine.getSnapshot().phase).toBe("serving");
+    expect(engine.getSnapshot().game.phase).toBe("serving");
   });
 
   it("returns a defensive snapshot so external mutation does not leak back in", () => {
     const engine = createPinballEngine();
     const snapshot = engine.getSnapshot();
+    const originalFirstStaticBodyId = snapshot.staticBodies[0]?.id;
 
-    snapshot.phase = "game-over";
-    snapshot.score = 999_999;
+    snapshot.game.phase = "game-over";
+    snapshot.game.score = 999_999;
+    if (snapshot.staticBodies[0]) {
+      snapshot.staticBodies[0].id = "mutated-body";
+    }
 
-    expect(engine.getSnapshot()).toEqual({
+    const nextSnapshot = engine.getSnapshot();
+    expect(nextSnapshot.game).toEqual({
       phase: "ready",
       score: 0,
       ballsRemaining: 3,
       currentBall: 0,
     });
+    expect(nextSnapshot.staticBodies[0]?.id).toBe(originalFirstStaticBodyId);
   });
 });

@@ -1,15 +1,16 @@
-import { createPinballEngine, type PinballEngine } from "@/game/engine/pinball-engine";
-import type {
-  GameStateAction,
-  GameStateSnapshot,
-} from "@/game/gameplay/game-state-machine";
+import {
+  createPinballEngine,
+  type PinballEngine,
+  type PinballRenderSnapshot,
+} from "@/game/engine/pinball-engine";
+import type { GameStateAction } from "@/game/gameplay/game-state-machine";
 
 export interface GameRuntimeStore {
   engine: PinballEngine;
   start(): void;
   dispose(): void;
   subscribe(listener: () => void): () => void;
-  getSnapshot(): GameStateSnapshot;
+  getSnapshot(): PinballRenderSnapshot;
   dispatch(action: GameStateAction): void;
 }
 

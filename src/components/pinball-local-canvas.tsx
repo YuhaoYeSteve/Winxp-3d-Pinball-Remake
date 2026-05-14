@@ -30,9 +30,12 @@ export function PinballLocalCanvas({
     >
       <div className="px-6 text-center">
         <p className="text-lg font-semibold">Local Game Core</p>
-        <p className="mt-2 text-sm text-white/70">Phase: {snapshot.phase}</p>
+        <p className="mt-2 text-sm text-white/70">
+          Phase: {snapshot.game.phase}
+        </p>
         <p className="mt-1 text-xs tracking-[0.12em] text-white/45 uppercase">
-          Ball {snapshot.currentBall} · {snapshot.ballsRemaining} lives queued
+          Ball {snapshot.game.currentBall} · {snapshot.game.ballsRemaining} lives
+          queued
         </p>
       </div>
     </div>
