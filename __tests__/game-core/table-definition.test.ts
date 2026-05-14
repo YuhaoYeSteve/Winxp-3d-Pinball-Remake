@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { engineDefaults } from "@/game/config/engine-defaults";
+import { createPhysicsWorld } from "@/game/physics/world";
 import { spaceCadetTuning } from "@/game/config/space-cadet-tuning";
 import { createSpaceCadetMainTable } from "@/game/table/space-cadet-main-table";
+import { buildTable } from "@/game/table/table-factory";
 import {
   validateTableDefinition,
   type TableDefinition,
@@ -100,5 +102,30 @@ describe("game core config contracts", () => {
     expect(table.bumpers.length).toBeGreaterThanOrEqual(2);
     expect(table.plungerLane.id).toBe("plunger-lane");
     expect(table.drainZoneId).toBe("drain-zone");
+  });
+
+  it("builds playable wall, lane, drain, and flipper bodies", () => {
+    const table = createSpaceCadetMainTable();
+    const world = createPhysicsWorld({
+      gravity: table.gravity,
+      gravityScale: engineDefaults.gravityScale,
+    });
+
+    const builtTable = buildTable(world, table);
+
+    expect(builtTable.staticBodies.map((body) => body.kind)).toEqual(
+      expect.arrayContaining(["wall", "lane", "floor", "drain"])
+    );
+    expect(builtTable.flippers).toHaveLength(2);
+    expect(builtTable.flippers[0]).toEqual(
+      expect.objectContaining({
+        id: expect.any(String),
+        side: expect.stringMatching(/left|right/),
+        length: expect.any(Number),
+        width: expect.any(Number),
+      })
+    );
+    expect(builtTable.bodyRegistry.get("floor-left")).toBeDefined();
+    expect(builtTable.bodyRegistry.get("floor-right")).toBeDefined();
   });
 });

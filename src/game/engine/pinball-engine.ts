@@ -1,24 +1,207 @@
+import Matter from "matter-js";
+
+import { engineDefaults } from "@/game/config/engine-defaults";
+import { spaceCadetTuning } from "@/game/config/space-cadet-tuning";
 import {
   createInitialGameState,
   reduceGameAction,
   type GameStateAction,
   type GameStateSnapshot,
 } from "@/game/gameplay/game-state-machine";
+import { createPhysicsWorld, type PhysicsWorld } from "@/game/physics/world";
+import { createSpaceCadetMainTable } from "@/game/table/space-cadet-main-table";
+import { buildTable, type BuiltTable } from "@/game/table/table-factory";
+import type { Vector2 } from "@/game/types/core";
+
+export interface BallRenderSnapshot {
+  id: string;
+  position: Vector2;
+  velocity: Vector2;
+  radius: number;
+}
+
+export interface StaticBodyRenderSnapshot {
+  id: string;
+  kind: "wall" | "lane" | "floor" | "drain";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface FlipperRenderSnapshot {
+  id: string;
+  side: "left" | "right";
+  position: Vector2;
+  angle: number;
+  length: number;
+  width: number;
+  isPressed: boolean;
+}
+
+export interface PlungerRenderSnapshot {
+  laneId: string;
+  pullAmount: number;
+  maxPull: number;
+}
+
+export interface PinballRenderSnapshot {
+  game: GameStateSnapshot;
+  table: {
+    id: string;
+    width: number;
+    height: number;
+  };
+  staticBodies: StaticBodyRenderSnapshot[];
+  flippers: FlipperRenderSnapshot[];
+  ball: BallRenderSnapshot | null;
+  plunger: PlungerRenderSnapshot;
+}
 
 export interface PinballEngine {
   dispatch(action: GameStateAction): void;
-  getSnapshot(): GameStateSnapshot;
+  step(deltaMs: number): void;
+  getSnapshot(): PinballRenderSnapshot;
+}
+
+interface RuntimeFlipper {
+  id: string;
+  side: "left" | "right";
+  body: Matter.Body;
+  length: number;
+  width: number;
+  isPressed: boolean;
 }
 
 export function createPinballEngine(): PinballEngine {
+  const table = createSpaceCadetMainTable();
+  const physicsWorld = createPhysicsWorld({
+    gravity: table.gravity,
+    gravityScale: engineDefaults.gravityScale,
+  });
+  const builtTable = buildTable(physicsWorld, table);
   let state = createInitialGameState();
+  let ballBody: Matter.Body | null = null;
+  let plungerPullAmount = 0;
+  const flippers = builtTable.flippers.map((flipper) => ({
+    id: flipper.id,
+    side: flipper.side,
+    body: flipper.body,
+    length: flipper.length,
+    width: flipper.width,
+    isPressed: false,
+  }));
+
+  const spawnBall = () => {
+    if (ballBody) {
+      Matter.World.remove(physicsWorld.world, ballBody);
+    }
+
+    ballBody = Matter.Bodies.circle(
+      table.spawn.x,
+      table.spawn.y,
+      engineDefaults.ballRadius,
+      {
+        restitution: 0.82,
+        friction: 0.02,
+        frictionAir: 0.002,
+        label: "ball",
+      }
+    );
+    Matter.World.add(physicsWorld.world, ballBody);
+  };
+
+  const reduceAndApplyState = (action: GameStateAction) => {
+    const previousPhase = state.phase;
+    state = reduceGameAction(state, action);
+
+    if (action === "startGame" && previousPhase !== state.phase) {
+      spawnBall();
+    }
+  };
 
   return {
     dispatch(action) {
-      state = reduceGameAction(state, action);
+      if (action === "leftFlipperPressed" || action === "leftFlipperReleased") {
+        const flipper = flippers.find((candidate) => candidate.side === "left");
+        if (flipper) {
+          flipper.isPressed = action === "leftFlipperPressed";
+        }
+        return;
+      }
+
+      if (action === "rightFlipperPressed" || action === "rightFlipperReleased") {
+        const flipper = flippers.find((candidate) => candidate.side === "right");
+        if (flipper) {
+          flipper.isPressed = action === "rightFlipperPressed";
+        }
+        return;
+      }
+
+      if (action === "plungerPullStart") {
+        plungerPullAmount = spaceCadetTuning.plunger.maxPull;
+        return;
+      }
+
+      if (action === "plungerRelease") {
+        plungerPullAmount = 0;
+      }
+
+      reduceAndApplyState(action);
+    },
+    step(deltaMs) {
+      Matter.Engine.update(physicsWorld.engine, deltaMs);
     },
     getSnapshot() {
-      return { ...state };
+      return createRenderSnapshot(
+        state,
+        table,
+        builtTable,
+        flippers,
+        ballBody,
+        plungerPullAmount
+      );
+    },
+  };
+}
+
+function createRenderSnapshot(
+  state: GameStateSnapshot,
+  table: ReturnType<typeof createSpaceCadetMainTable>,
+  builtTable: BuiltTable,
+  flippers: RuntimeFlipper[],
+  ballBody: Matter.Body | null,
+  plungerPullAmount: number
+): PinballRenderSnapshot {
+  return {
+    game: { ...state },
+    table: {
+      id: table.id,
+      width: table.width,
+      height: table.height,
+    },
+    staticBodies: builtTable.staticBodies.map((body) => ({ ...body })),
+    flippers: flippers.map((flipper) => ({
+      id: flipper.id,
+      side: flipper.side,
+      position: { ...flipper.body.position },
+      angle: flipper.body.angle,
+      length: flipper.length,
+      width: flipper.width,
+      isPressed: flipper.isPressed,
+    })),
+    ball: ballBody
+      ? {
+          id: "ball",
+          position: { ...ballBody.position },
+          velocity: { ...ballBody.velocity },
+          radius: engineDefaults.ballRadius,
+        }
+      : null,
+    plunger: {
+      laneId: table.plungerLane.id,
+      pullAmount: plungerPullAmount,
+      maxPull: spaceCadetTuning.plunger.maxPull,
     },
   };
 }
