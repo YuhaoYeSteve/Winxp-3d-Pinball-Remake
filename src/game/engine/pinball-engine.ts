@@ -62,6 +62,7 @@ export interface PinballEngine {
   dispatch(action: GameStateAction): void;
   step(deltaMs: number): void;
   getSnapshot(): PinballRenderSnapshot;
+  forceBallPositionForTest(position: Vector2): void;
 }
 
 interface RuntimeFlipper {
@@ -120,6 +121,46 @@ export function createPinballEngine(): PinballEngine {
     }
   };
 
+  const applyFlipperMotion = () => {
+    for (const flipper of flippers) {
+      const tuning = spaceCadetTuning.flippers[flipper.side];
+      const targetAngle = flipper.isPressed
+        ? tuning.activeAngle
+        : tuning.idleAngle;
+      Matter.Body.setAngle(flipper.body, targetAngle);
+    }
+  };
+
+  const detectDrain = () => {
+    if (!ballBody || state.phase !== "playing") {
+      return;
+    }
+
+    const drain = builtTable.drainZone;
+    const ballPosition = ballBody.position;
+    const isInsideDrain =
+      ballPosition.x >= drain.x &&
+      ballPosition.x <= drain.x + drain.width &&
+      ballPosition.y >= drain.y &&
+      ballPosition.y <= drain.y + drain.height;
+
+    if (isInsideDrain || ballPosition.y > table.height + engineDefaults.ballRadius) {
+      state = reduceGameAction(state, "ball-drained");
+      Matter.World.remove(physicsWorld.world, ballBody);
+      ballBody = null;
+    }
+  };
+
+  const updatePhysics = (deltaMs: number) => {
+    let remainingMs = deltaMs;
+
+    while (remainingMs > 0) {
+      const stepMs = Math.min(remainingMs, engineDefaults.fixedDeltaMs);
+      Matter.Engine.update(physicsWorld.engine, stepMs);
+      remainingMs -= stepMs;
+    }
+  };
+
   return {
     dispatch(action) {
       if (action === "leftFlipperPressed" || action === "leftFlipperReleased") {
@@ -144,13 +185,27 @@ export function createPinballEngine(): PinballEngine {
       }
 
       if (action === "plungerRelease") {
+        if (state.phase === "serving" && ballBody) {
+          Matter.Body.setVelocity(ballBody, {
+            x: 0,
+            y:
+              -plungerPullAmount *
+              spaceCadetTuning.plunger.launchForce *
+              engineDefaults.fixedDeltaMs *
+              4,
+          });
+          state = { ...state, phase: "playing" };
+        }
         plungerPullAmount = 0;
+        return;
       }
 
       reduceAndApplyState(action);
     },
     step(deltaMs) {
-      Matter.Engine.update(physicsWorld.engine, deltaMs);
+      applyFlipperMotion();
+      updatePhysics(deltaMs);
+      detectDrain();
     },
     getSnapshot() {
       return createRenderSnapshot(
@@ -161,6 +216,14 @@ export function createPinballEngine(): PinballEngine {
         ballBody,
         plungerPullAmount
       );
+    },
+    forceBallPositionForTest(position) {
+      if (!ballBody) {
+        throw new Error("Cannot force ball position before a ball is spawned");
+      }
+
+      Matter.Body.setPosition(ballBody, position);
+      Matter.Body.setVelocity(ballBody, { x: 0, y: 0 });
     },
   };
 }

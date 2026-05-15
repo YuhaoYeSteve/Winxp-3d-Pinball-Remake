@@ -43,6 +43,21 @@ export function reduceGameAction(
     };
   }
 
+  if (action === "startGame" && state.phase === "ball-drained") {
+    return {
+      ...state,
+      phase: "serving",
+    };
+  }
+
+  if (action === "startGame" && state.phase === "game-over") {
+    return {
+      ...createInitialGameState(),
+      phase: "serving",
+      currentBall: 1,
+    };
+  }
+
   if (action === "ball-drained") {
     if (state.phase !== "playing") {
       return state;

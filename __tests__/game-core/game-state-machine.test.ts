@@ -58,4 +58,21 @@ describe("game state machine", () => {
 
     expect(reduceGameAction(ready, "leftFlipperPressed")).toEqual(ready);
   });
+
+  it("starts a new serve after a drained ball", () => {
+    const playingState = {
+      phase: "playing" as const,
+      score: 0,
+      ballsRemaining: 3,
+      currentBall: 1,
+    };
+
+    const drainedState = reduceGameAction(playingState, "ball-drained");
+    const nextServe = reduceGameAction(drainedState, "startGame");
+
+    expect(drainedState.phase).toBe("ball-drained");
+    expect(nextServe.phase).toBe("serving");
+    expect(nextServe.currentBall).toBe(2);
+    expect(nextServe.ballsRemaining).toBe(2);
+  });
 });

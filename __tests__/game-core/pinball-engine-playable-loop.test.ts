@@ -29,4 +29,67 @@ describe("minimal playable pinball engine", () => {
     expect(snapshot.ball?.position.x).toBeGreaterThan(0);
     expect(snapshot.ball?.position.y).toBeGreaterThan(0);
   });
+
+  it("charges and releases the plunger to launch the ball into playing", () => {
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+    engine.dispatch("plungerPullStart");
+
+    expect(engine.getSnapshot().plunger.pullAmount).toBeGreaterThan(0);
+
+    engine.dispatch("plungerRelease");
+    engine.step(engineDefaults.fixedDeltaMs);
+
+    const snapshot = engine.getSnapshot();
+    expect(snapshot.game.phase).toBe("playing");
+    expect(snapshot.ball?.velocity.y).toBeLessThan(0);
+    expect(snapshot.plunger.pullAmount).toBe(0);
+  });
+
+  it("updates flipper snapshots from semantic controls", () => {
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+
+    const idleLeft = engine
+      .getSnapshot()
+      .flippers.find((flipper) => flipper.side === "left");
+
+    engine.dispatch("leftFlipperPressed");
+    engine.step(engineDefaults.fixedDeltaMs);
+
+    const pressedLeft = engine
+      .getSnapshot()
+      .flippers.find((flipper) => flipper.side === "left");
+
+    expect(pressedLeft?.isPressed).toBe(true);
+    expect(pressedLeft?.angle).not.toBe(idleLeft?.angle);
+  });
+
+  it("advances the ball position on fixed-step updates", () => {
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+    engine.dispatch("plungerPullStart");
+    engine.dispatch("plungerRelease");
+
+    const before = engine.getSnapshot().ball?.position.y;
+    engine.step(engineDefaults.fixedDeltaMs * 12);
+    const after = engine.getSnapshot().ball?.position.y;
+
+    expect(after).not.toBe(before);
+  });
+
+  it("drains the ball and reaches game over after the final ball", () => {
+    const engine = createPinballEngine();
+
+    for (let i = 0; i < engineDefaults.maxBallsPerGame; i += 1) {
+      engine.dispatch("startGame");
+      engine.dispatch("plungerPullStart");
+      engine.dispatch("plungerRelease");
+      engine.forceBallPositionForTest({ x: 500, y: 1420 });
+      engine.step(engineDefaults.fixedDeltaMs);
+    }
+
+    expect(engine.getSnapshot().game.phase).toBe("game-over");
+    expect(engine.getSnapshot().game.ballsRemaining).toBe(0);
+  });
 });
