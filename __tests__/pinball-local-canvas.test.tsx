@@ -5,6 +5,8 @@ import { PinballLocalCanvas } from "@/components/pinball-local-canvas";
 import type { PinballRenderSnapshot } from "@/game/engine/pinball-engine";
 import type { GameRuntimeStore } from "@/game/render/game-runtime-store";
 
+const originalDevicePixelRatio = window.devicePixelRatio;
+
 const snapshot: PinballRenderSnapshot = {
   game: { phase: "ready", score: 0, ballsRemaining: 3, currentBall: 0 },
   table: { id: "main-table", width: 1000, height: 1400 },
@@ -49,9 +51,29 @@ function createRuntimeDouble(): GameRuntimeStore {
   };
 }
 
+function createCanvasContextDouble(): CanvasRenderingContext2D {
+  return {
+    arc: vi.fn(),
+    beginPath: vi.fn(),
+    clearRect: vi.fn(),
+    fill: vi.fn(),
+    fillRect: vi.fn(),
+    restore: vi.fn(),
+    rotate: vi.fn(),
+    save: vi.fn(),
+    setTransform: vi.fn(),
+    strokeRect: vi.fn(),
+    translate: vi.fn(),
+  } as unknown as CanvasRenderingContext2D;
+}
+
 describe("PinballLocalCanvas", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    Object.defineProperty(window, "devicePixelRatio", {
+      configurable: true,
+      value: originalDevicePixelRatio,
+    });
   });
 
   it("renders a playable canvas surface and HUD from the runtime snapshot", () => {
@@ -67,16 +89,80 @@ describe("PinballLocalCanvas", () => {
     expect(screen.getByText("Ball 0 · 3 lives queued")).toBeDefined();
   });
 
-  it("dispatches semantic keyboard controls from the runtime surface", () => {
+  it("sizes the backing store from the rendered container and draws the snapshot", () => {
+    const context = createCanvasContextDouble();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+      bottom: 600,
+      height: 600,
+      left: 0,
+      right: 800,
+      top: 0,
+      width: 800,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    Object.defineProperty(window, "devicePixelRatio", {
+      configurable: true,
+      value: 2,
+    });
+
+    render(<PinballLocalCanvas runtime={createRuntimeDouble()} />);
+
+    const canvas = screen.getByTestId(
+      "pinball-playfield-canvas"
+    ) as HTMLCanvasElement;
+    expect(canvas.width).toBe(1600);
+    expect(canvas.height).toBe(1200);
+    expect(context.setTransform).toHaveBeenCalledWith(2, 0, 0, 2, 0, 0);
+    expect(context.clearRect).toHaveBeenCalledWith(0, 0, 800, 600);
+    expect(context.fillRect).toHaveBeenCalled();
+    expect(context.strokeRect).toHaveBeenCalledWith(
+      expect.any(Number),
+      0,
+      expect.any(Number),
+      600
+    );
+  });
+
+  it("focuses the runtime surface on mount so real keyboard input dispatches", () => {
     const runtime = createRuntimeDouble();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 
     render(<PinballLocalCanvas runtime={runtime} />);
 
-    fireEvent.keyDown(screen.getByTestId("pinball-local-runtime"), {
+    expect(document.activeElement).toBe(screen.getByTestId("pinball-local-runtime"));
+    fireEvent.keyDown(document.activeElement ?? document.body, {
       key: "F2",
     });
 
     expect(runtime.dispatch).toHaveBeenCalledWith("startGame");
+  });
+
+  it("refocuses the runtime surface on pointer down before keyboard dispatch", () => {
+    const runtime = createRuntimeDouble();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+
+    render(
+      <>
+        <button type="button">Outside control</button>
+        <PinballLocalCanvas runtime={runtime} />
+      </>
+    );
+
+    screen.getByRole("button", { name: "Outside control" }).focus();
+    expect(document.activeElement).not.toBe(
+      screen.getByTestId("pinball-local-runtime")
+    );
+
+    fireEvent.pointerDown(screen.getByTestId("pinball-local-runtime"));
+    expect(document.activeElement).toBe(screen.getByTestId("pinball-local-runtime"));
+
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: " ",
+    });
+
+    expect(runtime.dispatch).toHaveBeenCalledWith("plungerPullStart");
   });
 });

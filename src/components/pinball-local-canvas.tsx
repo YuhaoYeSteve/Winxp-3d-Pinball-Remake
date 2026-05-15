@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { attachKeyboardController } from "@/game/input/keyboard-controller";
 import type { GameRuntimeStore } from "@/game/render/game-runtime-store";
@@ -11,17 +18,86 @@ export interface PinballLocalCanvasProps {
   className?: string;
 }
 
+interface CanvasSurfaceSize {
+  width: number;
+  height: number;
+  devicePixelRatio: number;
+}
+
+const fallbackCanvasSize: CanvasSurfaceSize = {
+  width: 500,
+  height: 700,
+  devicePixelRatio: 1,
+};
+
 export function PinballLocalCanvas({
   runtime,
   className,
 }: PinballLocalCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
+  const [surfaceSize, setSurfaceSize] =
+    useState<CanvasSurfaceSize>(fallbackCanvasSize);
   const snapshot = useSyncExternalStore(
     runtime.subscribe,
     runtime.getSnapshot,
     runtime.getSnapshot
   );
+  const focusRuntimeSurface = useCallback(() => {
+    surfaceRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useLayoutEffect(() => {
+    const surface = surfaceRef.current;
+
+    if (!surface) {
+      return;
+    }
+
+    const measureSurface = () => {
+      const rect = surface.getBoundingClientRect();
+      const nextSize = {
+        width: Math.max(
+          1,
+          rect.width || surface.clientWidth || fallbackCanvasSize.width
+        ),
+        height: Math.max(
+          1,
+          rect.height || surface.clientHeight || fallbackCanvasSize.height
+        ),
+        devicePixelRatio: Math.max(1, window.devicePixelRatio || 1),
+      };
+
+      setSurfaceSize((currentSize) => {
+        if (
+          currentSize.width === nextSize.width &&
+          currentSize.height === nextSize.height &&
+          currentSize.devicePixelRatio === nextSize.devicePixelRatio
+        ) {
+          return currentSize;
+        }
+
+        return nextSize;
+      });
+    };
+
+    measureSurface();
+
+    if (typeof ResizeObserver === "function") {
+      const resizeObserver = new ResizeObserver(measureSurface);
+      resizeObserver.observe(surface);
+
+      return () => {
+        resizeObserver.disconnect();
+      };
+    }
+
+    window.addEventListener("resize", measureSurface);
+
+    return () => {
+      window.removeEventListener("resize", measureSurface);
+    };
+  }, []);
 
   useEffect(() => {
     const surface = surfaceRef.current;
@@ -30,8 +106,10 @@ export function PinballLocalCanvas({
       return;
     }
 
+    focusRuntimeSurface();
+
     return attachKeyboardController(surface, runtime);
-  }, [runtime]);
+  }, [focusRuntimeSurface, runtime]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -46,8 +124,28 @@ export function PinballLocalCanvas({
       return;
     }
 
-    const width = canvas.width;
-    const height = canvas.height;
+    const width = surfaceSize.width;
+    const height = surfaceSize.height;
+    const backingWidth = Math.round(width * surfaceSize.devicePixelRatio);
+    const backingHeight = Math.round(height * surfaceSize.devicePixelRatio);
+
+    if (canvas.width !== backingWidth) {
+      canvas.width = backingWidth;
+    }
+
+    if (canvas.height !== backingHeight) {
+      canvas.height = backingHeight;
+    }
+
+    context.setTransform(
+      surfaceSize.devicePixelRatio,
+      0,
+      0,
+      surfaceSize.devicePixelRatio,
+      0,
+      0
+    );
+
     const scale = Math.min(
       width / snapshot.table.width,
       height / snapshot.table.height
@@ -114,7 +212,7 @@ export function PinballLocalCanvas({
       12,
       Math.max(8, snapshot.plunger.pullAmount * scale)
     );
-  }, [snapshot]);
+  }, [snapshot, surfaceSize]);
 
   return (
     <div
@@ -123,6 +221,7 @@ export function PinballLocalCanvas({
         className
       )}
       data-testid="pinball-local-runtime"
+      onPointerDown={focusRuntimeSurface}
       ref={surfaceRef}
       tabIndex={0}
     >
