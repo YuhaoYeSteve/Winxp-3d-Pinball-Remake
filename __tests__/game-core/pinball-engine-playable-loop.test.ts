@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { engineDefaults } from "@/game/config/engine-defaults";
+import { spaceCadetTuning } from "@/game/config/space-cadet-tuning";
 import { createPinballEngine } from "@/game/engine/pinball-engine";
 
 describe("minimal playable pinball engine", () => {
@@ -46,6 +47,27 @@ describe("minimal playable pinball engine", () => {
     expect(snapshot.plunger.pullAmount).toBe(0);
   });
 
+  it("keeps a launched ball in play while it climbs across multiple fixed steps", () => {
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+    engine.dispatch("plungerPullStart");
+
+    const launchY = engine.getSnapshot().ball?.position.y;
+    engine.dispatch("plungerRelease");
+
+    for (let step = 0; step < 36; step += 1) {
+      engine.step(engineDefaults.fixedDeltaMs);
+      const snapshot = engine.getSnapshot();
+
+      expect(snapshot.game.phase).toBe("playing");
+      expect(snapshot.ball).not.toBeNull();
+    }
+
+    const snapshot = engine.getSnapshot();
+    expect(snapshot.ball?.position.y).toBeLessThan((launchY ?? 0) - 120);
+    expect(snapshot.ball?.velocity.y).toBeLessThan(0);
+  });
+
   it("updates flipper snapshots from semantic controls", () => {
     const engine = createPinballEngine();
     engine.dispatch("startGame");
@@ -63,6 +85,29 @@ describe("minimal playable pinball engine", () => {
 
     expect(pressedLeft?.isPressed).toBe(true);
     expect(pressedLeft?.angle).not.toBe(idleLeft?.angle);
+  });
+
+  it("moves flippers toward their target angle over multiple steps", () => {
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+
+    const idleLeft = engine
+      .getSnapshot()
+      .flippers.find((flipper) => flipper.side === "left");
+
+    engine.dispatch("leftFlipperPressed");
+    engine.step(engineDefaults.fixedDeltaMs);
+
+    const firstStepLeft = engine
+      .getSnapshot()
+      .flippers.find((flipper) => flipper.side === "left");
+
+    expect(firstStepLeft?.angle).toBeCloseTo(
+      (idleLeft?.angle ?? 0) + spaceCadetTuning.flippers.left.angularVelocity
+    );
+    expect(firstStepLeft?.angle).toBeLessThan(
+      spaceCadetTuning.flippers.left.activeAngle
+    );
   });
 
   it("advances the ball position on fixed-step updates", () => {

@@ -93,6 +93,13 @@ export function createPinballEngine(): PinballEngine {
     isPressed: false,
   }));
 
+  for (const flipper of flippers) {
+    Matter.Body.setAngle(
+      flipper.body,
+      spaceCadetTuning.flippers[flipper.side].idleAngle
+    );
+  }
+
   const spawnBall = () => {
     if (ballBody) {
       Matter.World.remove(physicsWorld.world, ballBody);
@@ -121,13 +128,18 @@ export function createPinballEngine(): PinballEngine {
     }
   };
 
-  const applyFlipperMotion = () => {
+  const applyFlipperMotion = (stepMs: number) => {
     for (const flipper of flippers) {
       const tuning = spaceCadetTuning.flippers[flipper.side];
       const targetAngle = flipper.isPressed
         ? tuning.activeAngle
         : tuning.idleAngle;
-      Matter.Body.setAngle(flipper.body, targetAngle);
+      const maxStep =
+        tuning.angularVelocity * (stepMs / engineDefaults.fixedDeltaMs);
+      Matter.Body.setAngle(
+        flipper.body,
+        moveTowardsAngle(flipper.body.angle, targetAngle, maxStep)
+      );
     }
   };
 
@@ -156,6 +168,7 @@ export function createPinballEngine(): PinballEngine {
 
     while (remainingMs > 0) {
       const stepMs = Math.min(remainingMs, engineDefaults.fixedDeltaMs);
+      applyFlipperMotion(stepMs);
       Matter.Engine.update(physicsWorld.engine, stepMs);
       remainingMs -= stepMs;
     }
@@ -188,11 +201,7 @@ export function createPinballEngine(): PinballEngine {
         if (state.phase === "serving" && ballBody) {
           Matter.Body.setVelocity(ballBody, {
             x: 0,
-            y:
-              -plungerPullAmount *
-              spaceCadetTuning.plunger.launchForce *
-              engineDefaults.fixedDeltaMs *
-              4,
+            y: -plungerPullAmount * spaceCadetTuning.plunger.launchForce,
           });
           state = { ...state, phase: "playing" };
         }
@@ -203,7 +212,6 @@ export function createPinballEngine(): PinballEngine {
       reduceAndApplyState(action);
     },
     step(deltaMs) {
-      applyFlipperMotion();
       updatePhysics(deltaMs);
       detectDrain();
     },
@@ -226,6 +234,16 @@ export function createPinballEngine(): PinballEngine {
       Matter.Body.setVelocity(ballBody, { x: 0, y: 0 });
     },
   };
+}
+
+function moveTowardsAngle(current: number, target: number, maxStep: number): number {
+  const difference = target - current;
+
+  if (Math.abs(difference) <= maxStep) {
+    return target;
+  }
+
+  return current + Math.sign(difference) * maxStep;
 }
 
 function createRenderSnapshot(

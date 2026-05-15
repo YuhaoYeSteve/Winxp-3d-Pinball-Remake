@@ -13,7 +13,7 @@ export const spaceCadetTuning = {
   },
   plunger: {
     maxPull: 140,
-    launchForce: 0.042,
+    launchForce: 0.08,
   },
   bumper: {
     restitution: 1.2,
