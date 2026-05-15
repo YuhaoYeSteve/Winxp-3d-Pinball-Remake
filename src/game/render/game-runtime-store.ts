@@ -3,6 +3,7 @@ import {
   type PinballEngine,
   type PinballRenderSnapshot,
 } from "@/game/engine/pinball-engine";
+import { engineDefaults } from "@/game/config/engine-defaults";
 import type { GameStateAction } from "@/game/gameplay/game-state-machine";
 
 export interface GameRuntimeStore {
@@ -20,6 +21,9 @@ export function createGameRuntimeStore(): GameRuntimeStore {
   let snapshot = engine.getSnapshot();
   let isDisposed = false;
   let hasStarted = false;
+  let frameId: number | null = null;
+  let lastFrameTime: number | null = null;
+  let accumulatorMs = 0;
 
   const emitChange = () => {
     for (const listener of listeners) {
@@ -29,6 +33,28 @@ export function createGameRuntimeStore(): GameRuntimeStore {
 
   const syncSnapshot = () => {
     snapshot = engine.getSnapshot();
+  };
+
+  const tick = (timestamp: number) => {
+    if (isDisposed || !hasStarted) {
+      return;
+    }
+
+    if (lastFrameTime === null) {
+      lastFrameTime = timestamp;
+    }
+
+    accumulatorMs += Math.min(timestamp - lastFrameTime, 100);
+    lastFrameTime = timestamp;
+
+    while (accumulatorMs >= engineDefaults.fixedDeltaMs) {
+      engine.step(engineDefaults.fixedDeltaMs);
+      accumulatorMs -= engineDefaults.fixedDeltaMs;
+    }
+
+    syncSnapshot();
+    emitChange();
+    frameId = requestAnimationFrame(tick);
   };
 
   return {
@@ -41,6 +67,7 @@ export function createGameRuntimeStore(): GameRuntimeStore {
       hasStarted = true;
       syncSnapshot();
       emitChange();
+      frameId = requestAnimationFrame(tick);
     },
     dispose() {
       if (isDisposed) {
@@ -49,6 +76,12 @@ export function createGameRuntimeStore(): GameRuntimeStore {
 
       isDisposed = true;
       hasStarted = false;
+
+      if (frameId !== null) {
+        cancelAnimationFrame(frameId);
+        frameId = null;
+      }
+
       listeners.clear();
     },
     subscribe(listener) {
