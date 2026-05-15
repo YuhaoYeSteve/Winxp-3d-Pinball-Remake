@@ -1,7 +1,8 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
+import { attachKeyboardController } from "@/game/input/keyboard-controller";
 import type { GameRuntimeStore } from "@/game/render/game-runtime-store";
 import { cn } from "@/lib/utils";
 
@@ -14,26 +15,128 @@ export function PinballLocalCanvas({
   runtime,
   className,
 }: PinballLocalCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const snapshot = useSyncExternalStore(
     runtime.subscribe,
     runtime.getSnapshot,
     runtime.getSnapshot
   );
 
+  useEffect(() => {
+    const surface = surfaceRef.current;
+
+    if (!surface) {
+      return;
+    }
+
+    return attachKeyboardController(surface, runtime);
+  }, [runtime]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+
+    if (!canvas) {
+      return;
+    }
+
+    const context = canvas.getContext("2d");
+
+    if (!context) {
+      return;
+    }
+
+    const width = canvas.width;
+    const height = canvas.height;
+    const scale = Math.min(
+      width / snapshot.table.width,
+      height / snapshot.table.height
+    );
+    const offsetX = (width - snapshot.table.width * scale) / 2;
+    const offsetY = (height - snapshot.table.height * scale) / 2;
+    const toCanvasX = (x: number) => offsetX + x * scale;
+    const toCanvasY = (y: number) => offsetY + y * scale;
+
+    context.clearRect(0, 0, width, height);
+    context.fillStyle = "#08111f";
+    context.fillRect(0, 0, width, height);
+
+    context.strokeStyle = "#344863";
+    context.lineWidth = 2;
+    context.strokeRect(
+      offsetX,
+      offsetY,
+      snapshot.table.width * scale,
+      snapshot.table.height * scale
+    );
+
+    for (const body of snapshot.staticBodies) {
+      context.fillStyle = body.kind === "drain" ? "#7f1d1d" : "#26364a";
+      context.fillRect(
+        toCanvasX(body.x - body.width / 2),
+        toCanvasY(body.y - body.height / 2),
+        body.width * scale,
+        body.height * scale
+      );
+    }
+
+    for (const flipper of snapshot.flippers) {
+      context.save();
+      context.translate(toCanvasX(flipper.position.x), toCanvasY(flipper.position.y));
+      context.rotate(flipper.angle);
+      context.fillStyle = flipper.isPressed ? "#f8fafc" : "#94a3b8";
+      context.fillRect(
+        (-flipper.length / 2) * scale,
+        (-flipper.width / 2) * scale,
+        flipper.length * scale,
+        flipper.width * scale
+      );
+      context.restore();
+    }
+
+    if (snapshot.ball) {
+      context.beginPath();
+      context.fillStyle = "#facc15";
+      context.arc(
+        toCanvasX(snapshot.ball.position.x),
+        toCanvasY(snapshot.ball.position.y),
+        snapshot.ball.radius * scale,
+        0,
+        Math.PI * 2
+      );
+      context.fill();
+    }
+
+    context.fillStyle = "#38bdf8";
+    context.fillRect(
+      toCanvasX(snapshot.table.width - 72),
+      toCanvasY(snapshot.table.height - 160),
+      12,
+      Math.max(8, snapshot.plunger.pullAmount * scale)
+    );
+  }, [snapshot]);
+
   return (
     <div
       className={cn(
-        "flex h-full w-full items-center justify-center bg-pinball-shell text-white",
+        "relative flex h-full w-full items-center justify-center bg-pinball-shell text-white outline-none",
         className
       )}
       data-testid="pinball-local-runtime"
+      ref={surfaceRef}
+      tabIndex={0}
     >
-      <div className="px-6 text-center">
-        <p className="text-lg font-semibold">Local Game Core</p>
-        <p className="mt-2 text-sm text-white/70">
-          Phase: {snapshot.game.phase}
-        </p>
-        <p className="mt-1 text-xs tracking-[0.12em] text-white/45 uppercase">
+      <canvas
+        aria-label="Local pinball playfield"
+        className="h-full w-full"
+        data-testid="pinball-playfield-canvas"
+        height={700}
+        ref={canvasRef}
+        width={500}
+      />
+      <div className="pointer-events-none absolute top-4 left-4 rounded-lg bg-black/60 px-3 py-2 text-xs">
+        <p className="font-semibold">Phase: {snapshot.game.phase}</p>
+        <p className="mt-1 text-white/70">
           Ball {snapshot.game.currentBall} · {snapshot.game.ballsRemaining} lives
           queued
         </p>

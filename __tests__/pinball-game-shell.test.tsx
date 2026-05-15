@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PinballGameShell } from "@/components/pinball-game-shell";
 import type { PinballRenderSnapshot } from "@/game/engine/pinball-engine";
@@ -85,6 +85,10 @@ const createRuntimeStoreDouble = () => {
 };
 
 describe("PinballGameShell", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -266,6 +270,22 @@ describe("PinballGameShell", () => {
     unmount();
 
     expect(runtime.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the runtime surface focusable for keyboard play", () => {
+    const runtime = createRuntimeStoreDouble();
+    vi.spyOn(gameRuntimeStoreModule, "createGameRuntimeStore").mockReturnValue(
+      runtime
+    );
+    installMatchMediaController(true);
+
+    render(
+      <PinballGameShell
+        mobileFallback={pinballPageContent.mobileFallback}
+      />
+    );
+
+    expect(screen.getByTestId("pinball-local-runtime").tabIndex).toBe(0);
   });
 
   it("renders a desktop shell placeholder on the server without mounting any iframe", () => {
