@@ -31,6 +31,10 @@ export function attachKeyboardController(
     }
 
     event.preventDefault();
+    if (event.repeat) {
+      return;
+    }
+
     store.dispatch(action);
   };
 

@@ -34,4 +34,20 @@ describe("keyboard controller", () => {
 
     expect(dispatch).not.toHaveBeenCalled();
   });
+
+  it("prevents repeated mapped keydown defaults without dispatching again", () => {
+    const dispatch = vi.fn();
+    const detach = attachKeyboardController(window, { dispatch });
+    const event = new KeyboardEvent("keydown", {
+      key: " ",
+      repeat: true,
+      cancelable: true,
+    });
+
+    window.dispatchEvent(event);
+    detach();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
 });
