@@ -8,7 +8,7 @@ import {
   type GameStateAction,
   type GameStateSnapshot,
 } from "@/game/gameplay/game-state-machine";
-import { createPhysicsWorld, type PhysicsWorld } from "@/game/physics/world";
+import { createPhysicsWorld } from "@/game/physics/world";
 import { createSpaceCadetMainTable } from "@/game/table/space-cadet-main-table";
 import { buildTable, type BuiltTable } from "@/game/table/table-factory";
 import type { Vector2 } from "@/game/types/core";

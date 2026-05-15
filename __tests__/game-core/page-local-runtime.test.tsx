@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Home from "@/app/page";
 
@@ -21,6 +21,14 @@ const installDesktopMatchMedia = () => {
 };
 
 describe("local runtime page", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("renders the local pinball runtime instead of iframe embed copy", () => {
     installDesktopMatchMedia();
     render(<Home />);
