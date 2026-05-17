@@ -5,7 +5,6 @@ const keyDownMap: Record<string, GameAction> = {
   "/": "rightFlipperPressed",
   " ": "plungerPullStart",
   F2: "startGame",
-  F3: "pauseGame",
 };
 
 const keyUpMap: Record<string, GameAction> = {

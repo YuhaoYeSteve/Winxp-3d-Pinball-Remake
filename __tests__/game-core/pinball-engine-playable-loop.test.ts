@@ -69,6 +69,20 @@ describe("minimal playable pinball engine", () => {
     expect(snapshot.plunger.pullAmount).toBe(0);
   });
 
+  it("ignores plunger release until the plunger has been pulled", () => {
+    const table = createSpaceCadetMainTable();
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+
+    engine.dispatch("plungerRelease");
+    engine.step(engineDefaults.fixedDeltaMs);
+
+    const snapshot = engine.getSnapshot();
+    expect(snapshot.game.phase).toBe("serving");
+    expect(snapshot.ball?.position).toEqual(table.spawn);
+    expect(snapshot.ball?.velocity).toEqual({ x: 0, y: 0 });
+  });
+
   it("keeps a launched ball in play while it climbs across multiple fixed steps", () => {
     const engine = createPinballEngine();
     engine.dispatch("startGame");
@@ -200,11 +214,29 @@ describe("minimal playable pinball engine", () => {
     );
   });
 
+  it("serves the next ball automatically after a non-final drain", () => {
+    const table = createSpaceCadetMainTable();
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+    engine.dispatch("plungerPullStart");
+    engine.dispatch("plungerRelease");
+
+    engine.forceBallPositionForTest({ x: 500, y: 1420 });
+    engine.step(engineDefaults.fixedDeltaMs);
+
+    const snapshot = engine.getSnapshot();
+    expect(snapshot.game.phase).toBe("serving");
+    expect(snapshot.game.currentBall).toBe(2);
+    expect(snapshot.game.ballsRemaining).toBe(2);
+    expect(snapshot.ball?.position).toEqual(table.spawn);
+    expect(snapshot.ball?.velocity).toEqual({ x: 0, y: 0 });
+  });
+
   it("drains the ball and reaches game over after the final ball", () => {
     const engine = createPinballEngine();
+    engine.dispatch("startGame");
 
     for (let i = 0; i < engineDefaults.maxBallsPerGame; i += 1) {
-      engine.dispatch("startGame");
       engine.dispatch("plungerPullStart");
       engine.dispatch("plungerRelease");
       engine.forceBallPositionForTest({ x: 500, y: 1420 });

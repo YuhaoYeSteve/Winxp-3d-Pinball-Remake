@@ -162,6 +162,11 @@ export function createPinballEngine(): PinballEngine {
       state = reduceGameAction(state, "ball-drained");
       Matter.World.remove(physicsWorld.world, ballBody);
       ballBody = null;
+
+      if (state.phase === "ball-drained") {
+        state = reduceGameAction(state, "startGame");
+        spawnBall();
+      }
     }
   };
 
@@ -240,7 +245,7 @@ export function createPinballEngine(): PinballEngine {
       }
 
       if (action === "plungerRelease") {
-        if (state.phase === "serving" && ballBody) {
+        if (state.phase === "serving" && ballBody && plungerPullAmount > 0) {
           Matter.Body.setVelocity(ballBody, {
             x: 0,
             y: -plungerPullAmount * spaceCadetTuning.plunger.launchForce,

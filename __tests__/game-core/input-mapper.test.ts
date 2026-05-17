@@ -14,7 +14,7 @@ describe("input mapper", () => {
     expect(mapKeyDownToAction(" ")).toBe("plungerPullStart");
     expect(mapKeyUpToAction(" ")).toBe("plungerRelease");
     expect(mapKeyDownToAction("F2")).toBe("startGame");
-    expect(mapKeyDownToAction("F3")).toBe("pauseGame");
+    expect(mapKeyDownToAction("F3")).toBeNull();
   });
 
   it("normalizes key aliases to keep mappings stable across browsers", () => {
@@ -25,7 +25,7 @@ describe("input mapper", () => {
     expect(mapKeyDownToAction("Space")).toBe("plungerPullStart");
     expect(mapKeyUpToAction("Space")).toBe("plungerRelease");
     expect(mapKeyDownToAction("f2")).toBe("startGame");
-    expect(mapKeyDownToAction("f3")).toBe("pauseGame");
+    expect(mapKeyDownToAction("f3")).toBeNull();
   });
 
   it("returns null for unmapped input", () => {
