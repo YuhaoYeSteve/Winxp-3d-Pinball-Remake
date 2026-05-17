@@ -84,6 +84,7 @@ export function createPinballEngine(): PinballEngine {
   let state = createInitialGameState();
   let ballBody: Matter.Body | null = null;
   let plungerPullAmount = 0;
+  let hasExitedPlungerLane = false;
   const flippers = builtTable.flippers.map((flipper) => ({
     id: flipper.id,
     side: flipper.side,
@@ -117,6 +118,7 @@ export function createPinballEngine(): PinballEngine {
       }
     );
     Matter.World.add(physicsWorld.world, ballBody);
+    hasExitedPlungerLane = false;
   };
 
   const reduceAndApplyState = (action: GameStateAction) => {
@@ -163,6 +165,29 @@ export function createPinballEngine(): PinballEngine {
     }
   };
 
+  const routePlungerLaneExit = () => {
+    if (!ballBody || state.phase !== "playing" || hasExitedPlungerLane) {
+      return;
+    }
+
+    const lane = table.plungerLane;
+    const ballPosition = ballBody.position;
+    const isInPlungerLane =
+      ballPosition.x >= lane.x - engineDefaults.ballRadius &&
+      ballPosition.x <= lane.x + lane.width + engineDefaults.ballRadius;
+
+    if (!isInPlungerLane || ballPosition.y > lane.y + engineDefaults.ballRadius) {
+      return;
+    }
+
+    hasExitedPlungerLane = true;
+    Matter.Body.setPosition(ballBody, {
+      x: lane.x - engineDefaults.ballRadius - 6,
+      y: lane.y + engineDefaults.ballRadius * 2,
+    });
+    Matter.Body.setVelocity(ballBody, spaceCadetTuning.plunger.laneExitVelocity);
+  };
+
   const updatePhysics = (deltaMs: number) => {
     let remainingMs = deltaMs;
 
@@ -170,6 +195,7 @@ export function createPinballEngine(): PinballEngine {
       const stepMs = Math.min(remainingMs, engineDefaults.fixedDeltaMs);
       applyFlipperMotion(stepMs);
       Matter.Engine.update(physicsWorld.engine, stepMs);
+      routePlungerLaneExit();
       remainingMs -= stepMs;
     }
   };

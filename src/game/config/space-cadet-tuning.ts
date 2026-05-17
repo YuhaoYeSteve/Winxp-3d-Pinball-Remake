@@ -6,14 +6,15 @@ export const spaceCadetTuning = {
       angularVelocity: 0.22,
     },
     right: {
-      activeAngle: 3.42,
-      idleAngle: 4.38,
+      activeAngle: Math.PI - 0.72,
+      idleAngle: Math.PI + 0.28,
       angularVelocity: 0.22,
     },
   },
   plunger: {
     maxPull: 140,
-    launchForce: 0.08,
+    launchForce: 0.2,
+    laneExitVelocity: { x: -8, y: 3 },
   },
   bumper: {
     restitution: 1.2,

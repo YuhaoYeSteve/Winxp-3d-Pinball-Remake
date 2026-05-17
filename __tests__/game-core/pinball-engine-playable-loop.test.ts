@@ -3,6 +3,13 @@ import { describe, expect, it } from "vitest";
 import { engineDefaults } from "@/game/config/engine-defaults";
 import { spaceCadetTuning } from "@/game/config/space-cadet-tuning";
 import { createPinballEngine } from "@/game/engine/pinball-engine";
+import { createSpaceCadetMainTable } from "@/game/table/space-cadet-main-table";
+
+function normalizeVisualAngle(angle: number): number {
+  const normalized = ((angle % Math.PI) + Math.PI) % Math.PI;
+
+  return normalized > Math.PI / 2 ? normalized - Math.PI : normalized;
+}
 
 describe("minimal playable pinball engine", () => {
   it("creates a render snapshot with table geometry and no active ball before start", () => {
@@ -87,6 +94,42 @@ describe("minimal playable pinball engine", () => {
     expect(pressedLeft?.angle).not.toBe(idleLeft?.angle);
   });
 
+  it("keeps the left and right flippers visually mirrored", () => {
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+
+    const idleSnapshot = engine.getSnapshot();
+    const idleLeft = idleSnapshot.flippers.find(
+      (flipper) => flipper.side === "left"
+    );
+    const idleRight = idleSnapshot.flippers.find(
+      (flipper) => flipper.side === "right"
+    );
+
+    expect(normalizeVisualAngle(idleRight?.angle ?? 0)).toBeCloseTo(
+      -normalizeVisualAngle(idleLeft?.angle ?? 0)
+    );
+
+    engine.dispatch("leftFlipperPressed");
+    engine.dispatch("rightFlipperPressed");
+
+    for (let step = 0; step < 8; step += 1) {
+      engine.step(engineDefaults.fixedDeltaMs);
+    }
+
+    const activeSnapshot = engine.getSnapshot();
+    const activeLeft = activeSnapshot.flippers.find(
+      (flipper) => flipper.side === "left"
+    );
+    const activeRight = activeSnapshot.flippers.find(
+      (flipper) => flipper.side === "right"
+    );
+
+    expect(normalizeVisualAngle(activeRight?.angle ?? 0)).toBeCloseTo(
+      -normalizeVisualAngle(activeLeft?.angle ?? 0)
+    );
+  });
+
   it("moves flippers toward their target angle over multiple steps", () => {
     const engine = createPinballEngine();
     engine.dispatch("startGame");
@@ -121,6 +164,25 @@ describe("minimal playable pinball engine", () => {
     const after = engine.getSnapshot().ball?.position.y;
 
     expect(after).not.toBe(before);
+  });
+
+  it("routes a launched ball out of the plunger lane into the playfield", () => {
+    const table = createSpaceCadetMainTable();
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+    engine.dispatch("plungerPullStart");
+    engine.dispatch("plungerRelease");
+
+    for (let step = 0; step < 120; step += 1) {
+      engine.step(engineDefaults.fixedDeltaMs);
+    }
+
+    const snapshot = engine.getSnapshot();
+    expect(snapshot.game.phase).toBe("playing");
+    expect(snapshot.ball).not.toBeNull();
+    expect(snapshot.ball?.position.x).toBeLessThan(
+      table.plungerLane.x - engineDefaults.ballRadius
+    );
   });
 
   it("drains the ball and reaches game over after the final ball", () => {

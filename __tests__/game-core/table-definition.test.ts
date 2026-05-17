@@ -10,6 +10,12 @@ import {
   type TableDefinition,
 } from "@/game/types/table";
 
+function normalizeVisualAngle(angle: number): number {
+  const normalized = ((angle % Math.PI) + Math.PI) % Math.PI;
+
+  return normalized > Math.PI / 2 ? normalized - Math.PI : normalized;
+}
+
 describe("game core config contracts", () => {
   it("exposes sane engine defaults", () => {
     expect(engineDefaults.fixedDeltaMs).toBe(1000 / 120);
@@ -20,9 +26,14 @@ describe("game core config contracts", () => {
   it("exposes space cadet tuning values", () => {
     expect(spaceCadetTuning.flippers.left.activeAngle).toBe(0.72);
     expect(spaceCadetTuning.flippers.left.idleAngle).toBe(-0.28);
-    expect(spaceCadetTuning.flippers.right.activeAngle).toBe(3.42);
-    expect(spaceCadetTuning.flippers.right.idleAngle).toBe(4.38);
+    expect(
+      normalizeVisualAngle(spaceCadetTuning.flippers.right.activeAngle)
+    ).toBeCloseTo(-spaceCadetTuning.flippers.left.activeAngle);
+    expect(
+      normalizeVisualAngle(spaceCadetTuning.flippers.right.idleAngle)
+    ).toBeCloseTo(-spaceCadetTuning.flippers.left.idleAngle);
     expect(spaceCadetTuning.plunger.maxPull).toBeGreaterThan(0);
+    expect(spaceCadetTuning.plunger.launchForce).toBeGreaterThan(0);
   });
 
   it("accepts a valid table definition at runtime", () => {
