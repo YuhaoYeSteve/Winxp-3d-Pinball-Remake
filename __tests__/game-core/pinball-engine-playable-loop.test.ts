@@ -38,6 +38,21 @@ describe("minimal playable pinball engine", () => {
     expect(snapshot.ball?.position.y).toBeGreaterThan(0);
   });
 
+  it("keeps the ball staged above the plunger while serving", () => {
+    const table = createSpaceCadetMainTable();
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+
+    for (let step = 0; step < 180; step += 1) {
+      engine.step(engineDefaults.fixedDeltaMs);
+    }
+
+    const snapshot = engine.getSnapshot();
+    expect(snapshot.game.phase).toBe("serving");
+    expect(snapshot.ball?.position).toEqual(table.spawn);
+    expect(snapshot.ball?.velocity).toEqual({ x: 0, y: 0 });
+  });
+
   it("charges and releases the plunger to launch the ball into playing", () => {
     const engine = createPinballEngine();
     engine.dispatch("startGame");

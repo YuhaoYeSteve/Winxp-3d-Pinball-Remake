@@ -188,12 +188,28 @@ export function createPinballEngine(): PinballEngine {
     Matter.Body.setVelocity(ballBody, spaceCadetTuning.plunger.laneExitVelocity);
   };
 
+  const stageBallForServing = () => {
+    if (!ballBody || state.phase !== "serving") {
+      return;
+    }
+
+    Matter.Body.setPosition(ballBody, table.spawn);
+    Matter.Body.setVelocity(ballBody, { x: 0, y: 0 });
+  };
+
   const updatePhysics = (deltaMs: number) => {
     let remainingMs = deltaMs;
 
     while (remainingMs > 0) {
       const stepMs = Math.min(remainingMs, engineDefaults.fixedDeltaMs);
       applyFlipperMotion(stepMs);
+
+      if (state.phase !== "playing") {
+        stageBallForServing();
+        remainingMs -= stepMs;
+        continue;
+      }
+
       Matter.Engine.update(physicsWorld.engine, stepMs);
       routePlungerLaneExit();
       remainingMs -= stepMs;
