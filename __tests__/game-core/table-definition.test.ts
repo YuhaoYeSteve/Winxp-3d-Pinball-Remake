@@ -268,5 +268,21 @@ describe("game core config contracts", () => {
     expect(builtTable.bodyRegistry.get("plunger-lane-exit")?.isSensor).toBe(
       true
     );
+
+    const plungerExitGuide = table.ballPaths.guides.find(
+      (guide) => guide.id === "plunger-exit-guide"
+    );
+    const plungerExitGuideBody = builtTable.bodyRegistry.get(
+      "plunger-exit-guide"
+    );
+
+    expect(plungerExitGuide).toBeDefined();
+    expect(plungerExitGuideBody?.position.x).toBe(
+      plungerExitGuide!.x + plungerExitGuide!.width / 2
+    );
+    expect(plungerExitGuideBody?.position.y).toBe(
+      plungerExitGuide!.y + plungerExitGuide!.height / 2
+    );
+    expect(plungerExitGuideBody?.angle).toBe(plungerExitGuide!.angle);
   });
 });

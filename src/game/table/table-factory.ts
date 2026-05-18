@@ -142,9 +142,12 @@ export function buildTable(world: PhysicsWorld, table: TableDefinition): BuiltTa
       continue;
     }
 
+    const matterX = body.kind === "ballpath" ? body.x + body.width / 2 : body.x;
+    const matterY =
+      body.kind === "ballpath" ? body.y + body.height / 2 : body.y;
     const matterBody = Matter.Bodies.rectangle(
-      body.x,
-      body.y,
+      matterX,
+      matterY,
       body.width,
       body.height,
       {
