@@ -72,6 +72,8 @@ const createRuntimeStoreDouble = () => {
       pullAmount: 0,
       maxPull: 140,
     },
+    pathTriggers: [],
+    lastPathEvent: null,
   };
 
   return {

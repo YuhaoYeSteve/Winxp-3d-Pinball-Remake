@@ -38,6 +38,8 @@ const snapshot: PinballRenderSnapshot = {
     radius: 12,
   },
   plunger: { laneId: "plunger-lane", pullAmount: 0, maxPull: 140 },
+  pathTriggers: [],
+  lastPathEvent: null,
 };
 
 function createRuntimeDouble(): GameRuntimeStore {
