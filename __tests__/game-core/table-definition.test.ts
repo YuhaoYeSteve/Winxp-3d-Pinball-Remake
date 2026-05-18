@@ -63,6 +63,18 @@ describe("game core config contracts", () => {
         width: 64,
         height: 1120,
       },
+      ballPaths: {
+        guides: [],
+        plungerExit: {
+          id: "plunger-lane-exit",
+          kind: "plunger-exit",
+          x: 820,
+          y: 80,
+          width: 80,
+          height: 80,
+        },
+        orbits: [],
+      },
       spawn: { x: 930, y: 1080 },
       drainZoneId: "drain-zone",
     };
@@ -97,6 +109,18 @@ describe("game core config contracts", () => {
         width: 64,
         height: 1120,
       },
+      ballPaths: {
+        guides: [],
+        plungerExit: {
+          id: "plunger-lane-exit",
+          kind: "plunger-exit",
+          x: 820,
+          y: 80,
+          width: 80,
+          height: 80,
+        },
+        orbits: [],
+      },
       spawn: { x: 930, y: 1080 },
       drainZoneId: "score-zone",
     };
@@ -113,6 +137,58 @@ describe("game core config contracts", () => {
     expect(table.bumpers.length).toBeGreaterThanOrEqual(2);
     expect(table.plungerLane.id).toBe("plunger-lane");
     expect(table.drainZoneId).toBe("drain-zone");
+  });
+
+  it("defines plunger exit and orbit ballpath geometry", () => {
+    const table = createSpaceCadetMainTable();
+
+    expect(table.ballPaths.plungerExit.id).toBe("plunger-lane-exit");
+    expect(table.ballPaths.plungerExit.kind).toBe("plunger-exit");
+    expect(table.ballPaths.plungerExit.x).toBeLessThan(table.plungerLane.x);
+    expect(table.ballPaths.plungerExit.y).toBeLessThan(table.plungerLane.y + 120);
+
+    expect(table.ballPaths.orbits).toHaveLength(2);
+    expect(table.ballPaths.orbits.map((orbit) => orbit.side)).toEqual([
+      "left",
+      "right",
+    ]);
+    expect(table.ballPaths.orbits.map((orbit) => orbit.entry.id)).toEqual([
+      "left-orbit-entry",
+      "right-orbit-entry",
+    ]);
+    expect(table.ballPaths.orbits.map((orbit) => orbit.return.id)).toEqual([
+      "left-orbit-return",
+      "right-orbit-return",
+    ]);
+  });
+
+  it("keeps orbit entry and return zones inside the table bounds", () => {
+    const table = createSpaceCadetMainTable();
+    const triggers = [
+      table.ballPaths.plungerExit,
+      ...table.ballPaths.orbits.flatMap((orbit) => [orbit.entry, orbit.return]),
+    ];
+
+    for (const trigger of triggers) {
+      expect(trigger.x).toBeGreaterThanOrEqual(0);
+      expect(trigger.y).toBeGreaterThanOrEqual(0);
+      expect(trigger.x + trigger.width).toBeLessThanOrEqual(table.width);
+      expect(trigger.y + trigger.height).toBeLessThanOrEqual(table.height);
+    }
+  });
+
+  it("defines renderable ballpath guide walls", () => {
+    const table = createSpaceCadetMainTable();
+
+    expect(table.ballPaths.guides.map((guide) => guide.id)).toEqual(
+      expect.arrayContaining([
+        "plunger-exit-guide",
+        "left-orbit-outer-guide",
+        "right-orbit-outer-guide",
+      ])
+    );
+    expect(table.ballPaths.guides.every((guide) => guide.width > 0)).toBe(true);
+    expect(table.ballPaths.guides.every((guide) => guide.height > 0)).toBe(true);
   });
 
   it("builds playable wall, lane, drain, and flipper bodies", () => {

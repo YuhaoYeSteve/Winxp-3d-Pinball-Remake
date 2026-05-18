@@ -45,6 +45,38 @@ export interface PlungerLaneDefinition {
   height: number;
 }
 
+export interface BallPathGuideDefinition {
+  id: string;
+  kind: "guide" | "orbit";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  angle?: number;
+}
+
+export interface BallPathTriggerDefinition {
+  id: string;
+  kind: "plunger-exit" | "orbit-entry" | "orbit-return";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface OrbitPathDefinition {
+  id: string;
+  side: "left" | "right";
+  entry: BallPathTriggerDefinition;
+  return: BallPathTriggerDefinition;
+}
+
+export interface BallPathDefinition {
+  guides: BallPathGuideDefinition[];
+  plungerExit: BallPathTriggerDefinition;
+  orbits: OrbitPathDefinition[];
+}
+
 export interface TableDefinition {
   id: string;
   width: number;
@@ -56,6 +88,7 @@ export interface TableDefinition {
   targets: TargetDefinition[];
   zones: ZoneDefinition[];
   plungerLane: PlungerLaneDefinition;
+  ballPaths: BallPathDefinition;
   spawn: Vector2;
   drainZoneId: string;
 }
