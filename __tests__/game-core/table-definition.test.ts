@@ -160,6 +160,27 @@ describe("game core config contracts", () => {
       "left-orbit-return",
       "right-orbit-return",
     ]);
+    expect(table.ballPaths.orbits.map((orbit) => orbit.entry.kind)).toEqual([
+      "orbit-entry",
+      "orbit-entry",
+    ]);
+    expect(table.ballPaths.orbits.map((orbit) => orbit.return.kind)).toEqual([
+      "orbit-return",
+      "orbit-return",
+    ]);
+    const firstOrbit = table.ballPaths.orbits[0];
+
+    if (!firstOrbit) {
+      throw new Error("Expected at least one orbit path");
+    }
+
+    const plungerExitKind: "plunger-exit" = table.ballPaths.plungerExit.kind;
+    const orbitEntryKind: "orbit-entry" = firstOrbit.entry.kind;
+    const orbitReturnKind: "orbit-return" = firstOrbit.return.kind;
+
+    expect(plungerExitKind).toBe("plunger-exit");
+    expect(orbitEntryKind).toBe("orbit-entry");
+    expect(orbitReturnKind).toBe("orbit-return");
   });
 
   it("keeps orbit entry and return zones inside the table bounds", () => {

@@ -48,32 +48,44 @@ export interface PlungerLaneDefinition {
 export interface BallPathGuideDefinition {
   id: string;
   kind: "guide" | "orbit";
+  /** Top-left x coordinate in table-space pixels. */
   x: number;
+  /** Top-left y coordinate in table-space pixels. */
   y: number;
+  /** Axis-aligned guide bounding-box width before optional angle rotation. */
   width: number;
+  /** Axis-aligned guide bounding-box height before optional angle rotation. */
   height: number;
   angle?: number;
 }
 
-export interface BallPathTriggerDefinition {
+type BallPathTriggerKind = "plunger-exit" | "orbit-entry" | "orbit-return";
+
+export interface BallPathTriggerDefinition<
+  Kind extends BallPathTriggerKind = BallPathTriggerKind,
+> {
   id: string;
-  kind: "plunger-exit" | "orbit-entry" | "orbit-return";
+  kind: Kind;
+  /** Top-left x coordinate in table-space pixels. */
   x: number;
+  /** Top-left y coordinate in table-space pixels. */
   y: number;
+  /** Axis-aligned trigger sensor width. */
   width: number;
+  /** Axis-aligned trigger sensor height. */
   height: number;
 }
 
 export interface OrbitPathDefinition {
   id: string;
   side: "left" | "right";
-  entry: BallPathTriggerDefinition;
-  return: BallPathTriggerDefinition;
+  entry: BallPathTriggerDefinition<"orbit-entry">;
+  return: BallPathTriggerDefinition<"orbit-return">;
 }
 
 export interface BallPathDefinition {
   guides: BallPathGuideDefinition[];
-  plungerExit: BallPathTriggerDefinition;
+  plungerExit: BallPathTriggerDefinition<"plunger-exit">;
   orbits: OrbitPathDefinition[];
 }
 
