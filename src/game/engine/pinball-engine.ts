@@ -22,11 +22,12 @@ export interface BallRenderSnapshot {
 
 export interface StaticBodyRenderSnapshot {
   id: string;
-  kind: "wall" | "lane" | "floor" | "drain";
+  kind: "wall" | "lane" | "floor" | "drain" | "ballpath";
   x: number;
   y: number;
   width: number;
   height: number;
+  angle?: number;
 }
 
 export interface FlipperRenderSnapshot {
