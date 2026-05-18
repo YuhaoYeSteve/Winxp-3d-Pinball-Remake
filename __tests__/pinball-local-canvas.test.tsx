@@ -38,8 +38,22 @@ const snapshot: PinballRenderSnapshot = {
     radius: 12,
   },
   plunger: { laneId: "plunger-lane", pullAmount: 0, maxPull: 140 },
-  pathTriggers: [],
-  lastPathEvent: null,
+  pathTriggers: [
+    {
+      id: "plunger-lane-exit",
+      kind: "plunger-exit",
+      x: 806,
+      y: 78,
+      width: 86,
+      height: 86,
+      isActive: true,
+    },
+  ],
+  lastPathEvent: {
+    id: "plunger-lane-exit",
+    kind: "plunger-exit",
+    occurredAtMs: 120,
+  },
 };
 
 function createRuntimeDouble(): GameRuntimeStore {
@@ -89,6 +103,7 @@ describe("PinballLocalCanvas", () => {
     );
     expect(screen.getByText("Phase: ready")).toBeDefined();
     expect(screen.getByText("Ball 0 · 3 lives queued")).toBeDefined();
+    expect(screen.getByText("Path: plunger-lane-exit")).toBeDefined();
   });
 
   it("sizes the backing store from the rendered container and draws the snapshot", () => {
@@ -125,6 +140,12 @@ describe("PinballLocalCanvas", () => {
       0,
       expect.any(Number),
       600
+    );
+    expect(context.strokeRect).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number)
     );
   });
 

@@ -169,12 +169,32 @@ export function PinballLocalCanvas({
     );
 
     for (const body of snapshot.staticBodies) {
-      context.fillStyle = body.kind === "drain" ? "#7f1d1d" : "#26364a";
+      context.save();
+      context.translate(toCanvasX(body.x), toCanvasY(body.y));
+      context.rotate(body.angle ?? 0);
+      context.fillStyle =
+        body.kind === "drain"
+          ? "#7f1d1d"
+          : body.kind === "ballpath"
+            ? "#1d4ed8"
+            : "#26364a";
       context.fillRect(
-        toCanvasX(body.x - body.width / 2),
-        toCanvasY(body.y - body.height / 2),
+        (-body.width / 2) * scale,
+        (-body.height / 2) * scale,
         body.width * scale,
         body.height * scale
+      );
+      context.restore();
+    }
+
+    for (const trigger of snapshot.pathTriggers) {
+      context.strokeStyle = trigger.isActive ? "#facc15" : "#0ea5e9";
+      context.lineWidth = trigger.isActive ? 3 : 1;
+      context.strokeRect(
+        toCanvasX(trigger.x),
+        toCanvasY(trigger.y),
+        trigger.width * scale,
+        trigger.height * scale
       );
     }
 
@@ -239,6 +259,11 @@ export function PinballLocalCanvas({
           Ball {snapshot.game.currentBall} · {snapshot.game.ballsRemaining} lives
           queued
         </p>
+        {snapshot.lastPathEvent ? (
+          <p className="mt-1 text-sky-200">
+            Path: {snapshot.lastPathEvent.id}
+          </p>
+        ) : null}
       </div>
     </div>
   );
