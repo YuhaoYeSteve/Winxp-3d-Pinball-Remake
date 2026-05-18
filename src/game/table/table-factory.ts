@@ -129,8 +129,8 @@ export function buildTable(world: PhysicsWorld, table: TableDefinition): BuiltTa
     ...validatedTable.ballPaths.guides.map((guide) => ({
       id: guide.id,
       kind: "ballpath" as const,
-      x: guide.x,
-      y: guide.y,
+      x: guide.x + guide.width / 2,
+      y: guide.y + guide.height / 2,
       width: guide.width,
       height: guide.height,
       angle: guide.angle,
@@ -142,12 +142,9 @@ export function buildTable(world: PhysicsWorld, table: TableDefinition): BuiltTa
       continue;
     }
 
-    const matterX = body.kind === "ballpath" ? body.x + body.width / 2 : body.x;
-    const matterY =
-      body.kind === "ballpath" ? body.y + body.height / 2 : body.y;
     const matterBody = Matter.Bodies.rectangle(
-      matterX,
-      matterY,
+      body.x,
+      body.y,
       body.width,
       body.height,
       {

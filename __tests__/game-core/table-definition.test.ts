@@ -272,11 +272,21 @@ describe("game core config contracts", () => {
     const plungerExitGuide = table.ballPaths.guides.find(
       (guide) => guide.id === "plunger-exit-guide"
     );
+    const plungerExitGuideSnapshot = builtTable.staticBodies.find(
+      (body) => body.id === "plunger-exit-guide"
+    );
     const plungerExitGuideBody = builtTable.bodyRegistry.get(
       "plunger-exit-guide"
     );
 
     expect(plungerExitGuide).toBeDefined();
+    expect(plungerExitGuideSnapshot?.x).toBe(
+      plungerExitGuide!.x + plungerExitGuide!.width / 2
+    );
+    expect(plungerExitGuideSnapshot?.y).toBe(
+      plungerExitGuide!.y + plungerExitGuide!.height / 2
+    );
+    expect(plungerExitGuideSnapshot?.angle).toBe(plungerExitGuide!.angle);
     expect(plungerExitGuideBody?.position.x).toBe(
       plungerExitGuide!.x + plungerExitGuide!.width / 2
     );
