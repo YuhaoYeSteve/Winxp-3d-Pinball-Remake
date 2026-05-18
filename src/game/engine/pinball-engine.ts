@@ -46,6 +46,22 @@ export interface PlungerRenderSnapshot {
   maxPull: number;
 }
 
+export interface PathTriggerRenderSnapshot {
+  id: string;
+  kind: "plunger-exit" | "orbit-entry" | "orbit-return";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  isActive: boolean;
+}
+
+export interface BallPathEventSnapshot {
+  id: string;
+  kind: PathTriggerRenderSnapshot["kind"];
+  occurredAtMs: number;
+}
+
 export interface PinballRenderSnapshot {
   game: GameStateSnapshot;
   table: {
@@ -57,6 +73,8 @@ export interface PinballRenderSnapshot {
   flippers: FlipperRenderSnapshot[];
   ball: BallRenderSnapshot | null;
   plunger: PlungerRenderSnapshot;
+  pathTriggers: PathTriggerRenderSnapshot[];
+  lastPathEvent: BallPathEventSnapshot | null;
 }
 
 export interface PinballEngine {
@@ -86,6 +104,8 @@ export function createPinballEngine(): PinballEngine {
   let ballBody: Matter.Body | null = null;
   let plungerPullAmount = 0;
   let hasExitedPlungerLane = false;
+  let elapsedMs = 0;
+  let lastPathEvent: BallPathEventSnapshot | null = null;
   const flippers = builtTable.flippers.map((flipper) => ({
     id: flipper.id,
     side: flipper.side,
@@ -146,6 +166,51 @@ export function createPinballEngine(): PinballEngine {
     }
   };
 
+  const isBallInsideRect = (rect: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }) => {
+    if (!ballBody) {
+      return false;
+    }
+
+    const ballPosition = ballBody.position;
+
+    return (
+      ballPosition.x >= rect.x &&
+      ballPosition.x <= rect.x + rect.width &&
+      ballPosition.y >= rect.y &&
+      ballPosition.y <= rect.y + rect.height
+    );
+  };
+
+  const recordPathEvent = (trigger: BuiltTable["pathTriggers"][number]) => {
+    if (lastPathEvent?.id === trigger.id) {
+      return;
+    }
+
+    lastPathEvent = {
+      id: trigger.id,
+      kind: trigger.kind,
+      occurredAtMs: elapsedMs,
+    };
+  };
+
+  const detectPathTriggers = () => {
+    if (!ballBody || state.phase !== "playing") {
+      return;
+    }
+
+    for (const trigger of builtTable.pathTriggers) {
+      if (isBallInsideRect(trigger)) {
+        recordPathEvent(trigger);
+        return;
+      }
+    }
+  };
+
   const detectDrain = () => {
     if (!ballBody || state.phase !== "playing") {
       return;
@@ -177,19 +242,24 @@ export function createPinballEngine(): PinballEngine {
     }
 
     const lane = table.plungerLane;
+    const exit = table.ballPaths.plungerExit;
     const ballPosition = ballBody.position;
     const isInPlungerLane =
       ballPosition.x >= lane.x - engineDefaults.ballRadius &&
       ballPosition.x <= lane.x + lane.width + engineDefaults.ballRadius;
 
-    if (!isInPlungerLane || ballPosition.y > lane.y + engineDefaults.ballRadius) {
+    if (
+      !isInPlungerLane ||
+      ballPosition.y > exit.y + exit.height + engineDefaults.ballRadius
+    ) {
       return;
     }
 
     hasExitedPlungerLane = true;
+    recordPathEvent(exit);
     Matter.Body.setPosition(ballBody, {
-      x: lane.x - engineDefaults.ballRadius - 6,
-      y: lane.y + engineDefaults.ballRadius * 2,
+      x: exit.x - engineDefaults.ballRadius,
+      y: exit.y + exit.height / 2,
     });
     Matter.Body.setVelocity(ballBody, spaceCadetTuning.plunger.laneExitVelocity);
   };
@@ -217,6 +287,8 @@ export function createPinballEngine(): PinballEngine {
       }
 
       Matter.Engine.update(physicsWorld.engine, stepMs);
+      elapsedMs += stepMs;
+      detectPathTriggers();
       routePlungerLaneExit();
       remainingMs -= stepMs;
     }
@@ -261,6 +333,7 @@ export function createPinballEngine(): PinballEngine {
     },
     step(deltaMs) {
       updatePhysics(deltaMs);
+      detectPathTriggers();
       detectDrain();
     },
     getSnapshot() {
@@ -270,7 +343,8 @@ export function createPinballEngine(): PinballEngine {
         builtTable,
         flippers,
         ballBody,
-        plungerPullAmount
+        plungerPullAmount,
+        lastPathEvent
       );
     },
     forceBallPositionForTest(position) {
@@ -300,7 +374,8 @@ function createRenderSnapshot(
   builtTable: BuiltTable,
   flippers: RuntimeFlipper[],
   ballBody: Matter.Body | null,
-  plungerPullAmount: number
+  plungerPullAmount: number,
+  lastPathEvent: BallPathEventSnapshot | null
 ): PinballRenderSnapshot {
   return {
     game: { ...state },
@@ -332,5 +407,10 @@ function createRenderSnapshot(
       pullAmount: plungerPullAmount,
       maxPull: spaceCadetTuning.plunger.maxPull,
     },
+    pathTriggers: builtTable.pathTriggers.map((trigger) => ({
+      ...trigger,
+      isActive: lastPathEvent?.id === trigger.id,
+    })),
+    lastPathEvent: lastPathEvent ? { ...lastPathEvent } : null,
   };
 }

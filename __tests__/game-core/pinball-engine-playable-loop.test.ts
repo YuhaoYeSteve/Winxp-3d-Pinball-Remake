@@ -25,6 +25,22 @@ describe("minimal playable pinball engine", () => {
     expect(snapshot.plunger.pullAmount).toBe(0);
   });
 
+  it("exposes ballpath triggers in the render snapshot", () => {
+    const engine = createPinballEngine();
+    const snapshot = engine.getSnapshot();
+
+    expect(snapshot.pathTriggers.map((trigger) => trigger.id)).toEqual(
+      expect.arrayContaining([
+        "plunger-lane-exit",
+        "left-orbit-entry",
+        "right-orbit-entry",
+        "left-orbit-return",
+        "right-orbit-return",
+      ])
+    );
+    expect(snapshot.lastPathEvent).toBeNull();
+  });
+
   it("spawns one ball when the game starts", () => {
     const engine = createPinballEngine();
 
@@ -211,6 +227,68 @@ describe("minimal playable pinball engine", () => {
     expect(snapshot.ball).not.toBeNull();
     expect(snapshot.ball?.position.x).toBeLessThan(
       table.plungerLane.x - engineDefaults.ballRadius
+    );
+  });
+
+  it("records a plunger lane exit event when the launched ball reaches the exit", () => {
+    const table = createSpaceCadetMainTable();
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+    engine.dispatch("plungerPullStart");
+    engine.dispatch("plungerRelease");
+
+    engine.forceBallPositionForTest({
+      x: table.ballPaths.plungerExit.x + table.ballPaths.plungerExit.width / 2,
+      y: table.ballPaths.plungerExit.y + table.ballPaths.plungerExit.height / 2,
+    });
+    engine.step(engineDefaults.fixedDeltaMs);
+
+    const snapshot = engine.getSnapshot();
+    expect(snapshot.lastPathEvent).toEqual(
+      expect.objectContaining({
+        id: "plunger-lane-exit",
+        kind: "plunger-exit",
+      })
+    );
+    expect(
+      snapshot.pathTriggers.find((trigger) => trigger.id === "plunger-lane-exit")
+        ?.isActive
+    ).toBe(true);
+  });
+
+  it("records orbit entry and return events from trigger zones", () => {
+    const table = createSpaceCadetMainTable();
+    const engine = createPinballEngine();
+    engine.dispatch("startGame");
+    engine.dispatch("plungerPullStart");
+    engine.dispatch("plungerRelease");
+
+    const leftEntry = table.ballPaths.orbits[0].entry;
+    engine.forceBallPositionForTest({
+      x: leftEntry.x + leftEntry.width / 2,
+      y: leftEntry.y + leftEntry.height / 2,
+    });
+    engine.step(engineDefaults.fixedDeltaMs);
+
+    expect(engine.getSnapshot().lastPathEvent).toEqual(
+      expect.objectContaining({
+        id: "left-orbit-entry",
+        kind: "orbit-entry",
+      })
+    );
+
+    const rightReturn = table.ballPaths.orbits[1].return;
+    engine.forceBallPositionForTest({
+      x: rightReturn.x + rightReturn.width / 2,
+      y: rightReturn.y + rightReturn.height / 2,
+    });
+    engine.step(engineDefaults.fixedDeltaMs);
+
+    expect(engine.getSnapshot().lastPathEvent).toEqual(
+      expect.objectContaining({
+        id: "right-orbit-return",
+        kind: "orbit-return",
+      })
     );
   });
 
