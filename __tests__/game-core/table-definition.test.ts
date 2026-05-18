@@ -236,4 +236,37 @@ describe("game core config contracts", () => {
     expect(builtTable.bodyRegistry.get("floor-left")).toBeDefined();
     expect(builtTable.bodyRegistry.get("floor-right")).toBeDefined();
   });
+
+  it("builds ballpath guide bodies and trigger sensors", () => {
+    const table = createSpaceCadetMainTable();
+    const world = createPhysicsWorld({
+      gravity: table.gravity,
+      gravityScale: engineDefaults.gravityScale,
+    });
+
+    const builtTable = buildTable(world, table);
+
+    expect(builtTable.staticBodies.map((body) => body.id)).toEqual(
+      expect.arrayContaining([
+        "plunger-exit-guide",
+        "left-orbit-outer-guide",
+        "right-orbit-outer-guide",
+      ])
+    );
+    expect(builtTable.staticBodies.map((body) => body.kind)).toContain(
+      "ballpath"
+    );
+    expect(builtTable.pathTriggers.map((trigger) => trigger.id)).toEqual(
+      expect.arrayContaining([
+        "plunger-lane-exit",
+        "left-orbit-entry",
+        "right-orbit-entry",
+        "left-orbit-return",
+        "right-orbit-return",
+      ])
+    );
+    expect(builtTable.bodyRegistry.get("plunger-lane-exit")?.isSensor).toBe(
+      true
+    );
+  });
 });

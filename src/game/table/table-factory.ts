@@ -9,11 +9,12 @@ import {
 
 export interface BuiltStaticBody {
   id: string;
-  kind: "wall" | "lane" | "floor" | "drain";
+  kind: "wall" | "lane" | "floor" | "drain" | "ballpath";
   x: number;
   y: number;
   width: number;
   height: number;
+  angle?: number;
 }
 
 export interface BuiltFlipper {
@@ -24,11 +25,21 @@ export interface BuiltFlipper {
   width: number;
 }
 
+export interface BuiltPathTrigger {
+  id: string;
+  kind: "plunger-exit" | "orbit-entry" | "orbit-return";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface BuiltTable {
   staticBodies: BuiltStaticBody[];
   flippers: BuiltFlipper[];
   bumpers: { id: string }[];
   drainZone: { id: string; x: number; y: number; width: number; height: number };
+  pathTriggers: BuiltPathTrigger[];
   bodyRegistry: BodyRegistry;
 }
 
@@ -114,6 +125,18 @@ export function buildTable(world: PhysicsWorld, table: TableDefinition): BuiltTa
     },
   ];
 
+  staticBodies.push(
+    ...validatedTable.ballPaths.guides.map((guide) => ({
+      id: guide.id,
+      kind: "ballpath" as const,
+      x: guide.x,
+      y: guide.y,
+      width: guide.width,
+      height: guide.height,
+      angle: guide.angle,
+    }))
+  );
+
   for (const body of staticBodies) {
     if (body.kind === "drain") {
       continue;
@@ -124,7 +147,11 @@ export function buildTable(world: PhysicsWorld, table: TableDefinition): BuiltTa
       body.y,
       body.width,
       body.height,
-      { isStatic: true, label: body.id }
+      {
+        angle: body.angle ?? 0,
+        isStatic: true,
+        label: body.id,
+      }
     );
     Matter.World.add(world.world, matterBody);
     bodyRegistry.register(body.id, matterBody);
@@ -153,6 +180,30 @@ export function buildTable(world: PhysicsWorld, table: TableDefinition): BuiltTa
     };
   });
 
+  const pathTriggers: BuiltPathTrigger[] = [
+    validatedTable.ballPaths.plungerExit,
+    ...validatedTable.ballPaths.orbits.flatMap((orbit) => [
+      orbit.entry,
+      orbit.return,
+    ]),
+  ].map((trigger) => ({ ...trigger }));
+
+  for (const trigger of pathTriggers) {
+    const sensorBody = Matter.Bodies.rectangle(
+      trigger.x + trigger.width / 2,
+      trigger.y + trigger.height / 2,
+      trigger.width,
+      trigger.height,
+      {
+        isSensor: true,
+        isStatic: true,
+        label: trigger.id,
+      }
+    );
+    Matter.World.add(world.world, sensorBody);
+    bodyRegistry.register(trigger.id, sensorBody);
+  }
+
   return {
     staticBodies,
     flippers,
@@ -164,6 +215,7 @@ export function buildTable(world: PhysicsWorld, table: TableDefinition): BuiltTa
       width: drainZone.width,
       height: drainZone.height,
     },
+    pathTriggers,
     bodyRegistry,
   };
 }
