@@ -140,6 +140,7 @@ export function createPinballEngine(): PinballEngine {
     );
     Matter.World.add(physicsWorld.world, ballBody);
     hasExitedPlungerLane = false;
+    lastPathEvent = null;
   };
 
   const reduceAndApplyState = (action: GameStateAction) => {

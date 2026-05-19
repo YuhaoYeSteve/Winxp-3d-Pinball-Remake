@@ -292,6 +292,48 @@ describe("minimal playable pinball engine", () => {
     );
   });
 
+  it("records the same path trigger again for a newly served ball", () => {
+    const table = createSpaceCadetMainTable();
+    const engine = createPinballEngine();
+    const leftEntry = table.ballPaths.orbits[0].entry;
+    const leftEntryCenter = {
+      x: leftEntry.x + leftEntry.width / 2,
+      y: leftEntry.y + leftEntry.height / 2,
+    };
+
+    engine.dispatch("startGame");
+    engine.dispatch("plungerPullStart");
+    engine.dispatch("plungerRelease");
+    engine.forceBallPositionForTest(leftEntryCenter);
+    engine.step(engineDefaults.fixedDeltaMs);
+
+    const firstEvent = engine.getSnapshot().lastPathEvent;
+    expect(firstEvent).toEqual(
+      expect.objectContaining({
+        id: "left-orbit-entry",
+        kind: "orbit-entry",
+      })
+    );
+
+    engine.forceBallPositionForTest({ x: 500, y: 1420 });
+    engine.step(engineDefaults.fixedDeltaMs);
+    engine.dispatch("plungerPullStart");
+    engine.dispatch("plungerRelease");
+    engine.forceBallPositionForTest(leftEntryCenter);
+    engine.step(engineDefaults.fixedDeltaMs);
+
+    const secondEvent = engine.getSnapshot().lastPathEvent;
+    expect(secondEvent).toEqual(
+      expect.objectContaining({
+        id: "left-orbit-entry",
+        kind: "orbit-entry",
+      })
+    );
+    expect(secondEvent?.occurredAtMs).toBeGreaterThan(
+      firstEvent?.occurredAtMs ?? 0
+    );
+  });
+
   it("serves the next ball automatically after a non-final drain", () => {
     const table = createSpaceCadetMainTable();
     const engine = createPinballEngine();
