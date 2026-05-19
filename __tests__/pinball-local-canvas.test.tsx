@@ -141,12 +141,21 @@ describe("PinballLocalCanvas", () => {
       expect.any(Number),
       600
     );
-    expect(context.strokeRect).toHaveBeenCalledWith(
-      expect.any(Number),
-      expect.any(Number),
-      expect.any(Number),
-      expect.any(Number)
+    const triggerScale = 600 / snapshot.table.height;
+    const triggerOffsetX =
+      (800 - snapshot.table.width * triggerScale) / 2;
+    const trigger = snapshot.pathTriggers[0];
+    const triggerStrokeCalls = vi.mocked(context.strokeRect).mock.calls;
+    const hasTriggerStroke = triggerStrokeCalls.some(([x, y, width, height]) =>
+      [
+        [x, triggerOffsetX + trigger.x * triggerScale],
+        [y, trigger.y * triggerScale],
+        [width, trigger.width * triggerScale],
+        [height, trigger.height * triggerScale],
+      ].every(([actual, expected]) => Math.abs(actual - expected) < 0.00001)
     );
+
+    expect(hasTriggerStroke).toBe(true);
   });
 
   it("focuses the runtime surface on mount so real keyboard input dispatches", () => {
