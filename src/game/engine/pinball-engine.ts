@@ -8,6 +8,7 @@ import {
   type GameStateAction,
   type GameStateSnapshot,
 } from "@/game/gameplay/game-state-machine";
+import { createScoreBoard } from "@/game/gameplay/score-board";
 import { createPhysicsWorld } from "@/game/physics/world";
 import { createSpaceCadetMainTable } from "@/game/table/space-cadet-main-table";
 import { buildTable, type BuiltTable } from "@/game/table/table-factory";
@@ -62,6 +63,15 @@ export interface BallPathEventSnapshot {
   occurredAtMs: number;
 }
 
+export interface ScoreBoardRenderSnapshot {
+  score: number;
+  balls: number;
+  ballsRemaining: number;
+  combo: number;
+  comboMultiplier: number;
+  litTargets: string[];
+}
+
 export interface PinballRenderSnapshot {
   game: GameStateSnapshot;
   table: {
@@ -75,6 +85,7 @@ export interface PinballRenderSnapshot {
   plunger: PlungerRenderSnapshot;
   pathTriggers: PathTriggerRenderSnapshot[];
   lastPathEvent: BallPathEventSnapshot | null;
+  scoreBoard: ScoreBoardRenderSnapshot;
 }
 
 export interface PinballEngine {
@@ -100,12 +111,15 @@ export function createPinballEngine(): PinballEngine {
     gravityScale: engineDefaults.gravityScale,
   });
   const builtTable = buildTable(physicsWorld, table);
+  const scoreBoard = createScoreBoard();
   let state = createInitialGameState();
   let ballBody: Matter.Body | null = null;
   let plungerPullAmount = 0;
   let hasExitedPlungerLane = false;
   let elapsedMs = 0;
   let lastPathEvent: BallPathEventSnapshot | null = null;
+  let comboTimeoutAtMs: number | null = null;
+  let lastProcessedPathEventId: string | null = null;
   const flippers = builtTable.flippers.map((flipper) => ({
     id: flipper.id,
     side: flipper.side,
@@ -121,6 +135,13 @@ export function createPinballEngine(): PinballEngine {
       spaceCadetTuning.flippers[flipper.side].idleAngle
     );
   }
+
+  const resetRulesState = () => {
+    scoreBoard.resetTargets();
+    scoreBoard.resetCombo();
+    comboTimeoutAtMs = null;
+    lastProcessedPathEventId = null;
+  };
 
   const spawnBall = () => {
     if (ballBody) {
@@ -141,11 +162,13 @@ export function createPinballEngine(): PinballEngine {
     Matter.World.add(physicsWorld.world, ballBody);
     hasExitedPlungerLane = false;
     lastPathEvent = null;
+    resetRulesState();
   };
 
   const reduceAndApplyState = (action: GameStateAction) => {
     const previousPhase = state.phase;
     state = reduceGameAction(state, action);
+    scoreBoard.update(state);
 
     if (action === "startGame" && previousPhase !== state.phase) {
       spawnBall();
@@ -199,6 +222,50 @@ export function createPinballEngine(): PinballEngine {
     };
   };
 
+  const processPathEventForRules = (event: BallPathEventSnapshot) => {
+    if (lastProcessedPathEventId === event.id) {
+      return;
+    }
+    lastProcessedPathEventId = event.id;
+
+    let basePoints = 0;
+    if (event.kind === "plunger-exit") {
+      basePoints = spaceCadetTuning.scoring.plungerLaneExit;
+    } else if (event.kind === "orbit-entry") {
+      basePoints = spaceCadetTuning.scoring.orbitEntry;
+    } else if (event.kind === "orbit-return") {
+      basePoints = spaceCadetTuning.scoring.orbitReturn;
+    }
+
+    const snapshot = scoreBoard.getSnapshot();
+    const points = Math.round(basePoints * snapshot.comboMultiplier);
+    if (points > 0) {
+      scoreBoard.addScore(points);
+      state = { ...state, score: state.score + points };
+    }
+
+    scoreBoard.lightTarget(event.id);
+
+    if (event.kind === "orbit-entry" || event.kind === "orbit-return") {
+      scoreBoard.bumpCombo();
+      comboTimeoutAtMs = elapsedMs + spaceCadetTuning.combo.timeoutMs;
+    }
+
+    if (event.kind === "plunger-exit") {
+      comboTimeoutAtMs = elapsedMs + spaceCadetTuning.combo.timeoutMs;
+    }
+  };
+
+  const checkComboTimeout = () => {
+    if (comboTimeoutAtMs === null) {
+      return;
+    }
+    if (elapsedMs >= comboTimeoutAtMs) {
+      scoreBoard.resetCombo();
+      comboTimeoutAtMs = null;
+    }
+  };
+
   const detectPathTriggers = () => {
     if (!ballBody || state.phase !== "playing") {
       return;
@@ -227,11 +294,13 @@ export function createPinballEngine(): PinballEngine {
 
     if (isInsideDrain || ballPosition.y > table.height + engineDefaults.ballRadius) {
       state = reduceGameAction(state, "ball-drained");
+      scoreBoard.update(state);
       Matter.World.remove(physicsWorld.world, ballBody);
       ballBody = null;
 
       if (state.phase === "ball-drained") {
         state = reduceGameAction(state, "startGame");
+        scoreBoard.update(state);
         spawnBall();
       }
     }
@@ -291,6 +360,10 @@ export function createPinballEngine(): PinballEngine {
       elapsedMs += stepMs;
       detectPathTriggers();
       routePlungerLaneExit();
+      checkComboTimeout();
+      if (lastPathEvent) {
+        processPathEventForRules(lastPathEvent);
+      }
       remainingMs -= stepMs;
     }
   };
@@ -345,7 +418,8 @@ export function createPinballEngine(): PinballEngine {
         flippers,
         ballBody,
         plungerPullAmount,
-        lastPathEvent
+        lastPathEvent,
+        scoreBoard.getSnapshot()
       );
     },
     forceBallPositionForTest(position) {
@@ -376,7 +450,8 @@ function createRenderSnapshot(
   flippers: RuntimeFlipper[],
   ballBody: Matter.Body | null,
   plungerPullAmount: number,
-  lastPathEvent: BallPathEventSnapshot | null
+  lastPathEvent: BallPathEventSnapshot | null,
+  scoreBoard: ScoreBoardRenderSnapshot
 ): PinballRenderSnapshot {
   return {
     game: { ...state },
@@ -413,5 +488,6 @@ function createRenderSnapshot(
       isActive: lastPathEvent?.id === trigger.id,
     })),
     lastPathEvent: lastPathEvent ? { ...lastPathEvent } : null,
+    scoreBoard,
   };
 }

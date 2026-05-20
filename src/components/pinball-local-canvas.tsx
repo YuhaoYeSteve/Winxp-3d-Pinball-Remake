@@ -259,6 +259,19 @@ export function PinballLocalCanvas({
           Ball {snapshot.game.currentBall} · {snapshot.game.ballsRemaining} lives
           queued
         </p>
+        <p className="mt-1 text-sky-100">
+          Score: {snapshot.scoreBoard.score}
+        </p>
+        {snapshot.scoreBoard.combo > 0 ? (
+          <p className="mt-1 text-amber-300">
+            Combo x{snapshot.scoreBoard.comboMultiplier.toFixed(1)}
+          </p>
+        ) : null}
+        {snapshot.scoreBoard.litTargets.length > 0 ? (
+          <p className="mt-1 text-emerald-300">
+            Lit: {snapshot.scoreBoard.litTargets.join(", ")}
+          </p>
+        ) : null}
         {snapshot.lastPathEvent ? (
           <p className="mt-1 text-sky-200">
             Path: {snapshot.lastPathEvent.id}

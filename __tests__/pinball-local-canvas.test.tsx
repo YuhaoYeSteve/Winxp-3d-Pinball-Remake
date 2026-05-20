@@ -54,6 +54,14 @@ const snapshot: PinballRenderSnapshot = {
     kind: "plunger-exit",
     occurredAtMs: 120,
   },
+  scoreBoard: {
+    score: 0,
+    balls: 0,
+    ballsRemaining: 3,
+    combo: 0,
+    comboMultiplier: 1.0,
+    litTargets: [],
+  },
 };
 
 function createRuntimeDouble(): GameRuntimeStore {

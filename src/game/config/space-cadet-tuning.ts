@@ -19,4 +19,13 @@ export const spaceCadetTuning = {
   bumper: {
     restitution: 1.2,
   },
+  scoring: {
+    plungerLaneExit: 1000,
+    orbitEntry: 500,
+    orbitReturn: 1000,
+  },
+  combo: {
+    maxMultiplier: 2.0,
+    timeoutMs: 3000,
+  },
 } as const;

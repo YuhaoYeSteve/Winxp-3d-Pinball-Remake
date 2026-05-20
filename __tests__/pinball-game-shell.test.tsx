@@ -74,6 +74,14 @@ const createRuntimeStoreDouble = () => {
     },
     pathTriggers: [],
     lastPathEvent: null,
+    scoreBoard: {
+      score: 0,
+      balls: 1,
+      ballsRemaining: 2,
+      combo: 0,
+      comboMultiplier: 1.0,
+      litTargets: [],
+    },
   };
 
   return {
